@@ -1,6 +1,6 @@
 # Legendary item catalog
 
-**SPT 4.0.13 · EFB 0.6.0 · 1,747 Legendary designs**
+**SPT 4.0.13 · EFB 0.60.0 · 1,747 Legendary designs**
 
 Each listing shows the item's fixed signature ability. Legendary items also roll 4 compatible random bonuses; inspect your copy in-game to see its rolls.
 

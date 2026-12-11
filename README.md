@@ -1,10 +1,10 @@
 # Escape From Borderlands — SPT 4.0.13
 
-**EFB 0.6.0 · Borderlands-inspired Legendary equipment for SPT.**
+**EFB 0.60.0 · Borderlands-inspired Legendary equipment for SPT.**
 
 ## Download and install
 
-[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.6.0-spt-4.0.13/EscapeFromBorderlands_0.6.0_SPT-4.0.13.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.6.0-spt-4.0.13/EscapeFromBorderlands_0.6.0_SPT-4.0.13_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.6.0-spt-4.0.13)
+[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.0-spt-4.0.13/EscapeFromBorderlands_0.60.0_SPT-4.0.13.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.0-spt-4.0.13/EscapeFromBorderlands_0.60.0_SPT-4.0.13_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.0-spt-4.0.13)
 
 For a fresh installation, close the game, launcher and server, then extract the installation ZIP into your **SPT game root**. The package installs:
 
