@@ -34,13 +34,18 @@ internal static class EarpieceCartridgePatch
 [HarmonyPatch(typeof(Player), nameof(Player.OnDead))]
 internal static class EarpieceKillPatch
 {
-    private static void Prefix(Player __instance) => EarpieceRuntime.Killed(__instance);
+    private static void Prefix(Player __instance)
+    {
+        if (!BodyArmor.SecondaryDamage)
+            EarpieceRuntime.Killed(__instance);
+    }
 }
 [HarmonyPatch(typeof(Weapon), "get_RecoilDelta")]
 internal static class EarpieceRecoilPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
+
     {
         var owner = Headwear.Owner(__instance);
         __result = (1f + __result) * EarpieceRuntime.StatRecoil(__instance) * Headwear.Factor(owner, HatStat.Recoil) - 1f;
@@ -51,6 +56,7 @@ internal static class EarpieceAccuracyPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
+
     {
         var owner = Headwear.Owner(__instance);
         __result = (1f + __result) * EarpieceRuntime.StatAccuracy(__instance) * Headwear.Factor(owner, HatStat.Dispersion) - 1f;
@@ -68,6 +74,7 @@ internal static class EarpieceFireRatePatch
     private static IEnumerable<MethodBase> TargetMethods() => new[] { AccessTools.PropertyGetter(typeof(Weapon), "FireRate"), AccessTools.PropertyGetter(typeof(Weapon), "SingleFireRate") };
     private static void Postfix(Weapon __instance, ref int __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref int __result)
+
     {
         var owner = Headwear.Owner(__instance);
         __result = Math.Max(1, (int)Math.Round(__result * EarpieceRuntime.FireRate(owner) * Headwear.Factor(owner, HatStat.FireRate)));
@@ -85,7 +92,7 @@ internal static class EarpieceAimPatch
     private static void Postfix(ProceduralWeaponAnimation __instance)
     {
         var player = ActorLookup.Find(__instance, ActorMember.Animation);
-        var factor = EarpieceRuntime.Aim(player) * Headwear.Factor(Headwear.Get(__instance), HatStat.Aim) * Eyewear.Factor(player, HatStat.Aim);
+        var factor = EarpieceRuntime.Aim(player) * Headwear.Factor(Headwear.Get(__instance), HatStat.Aim) * Eyewear.Factor(player, HatStat.Aim) * BodyArmor.Factor(player, HatStat.Aim);
         if (factor == 1f)
             return;
         var speed = (float)Speed.GetValue(__instance)! * factor;
@@ -207,6 +214,7 @@ internal static class EarpieceDamagePatch
 internal static class EarpieceContusionPatch
 {
     private static bool Prefix(ActiveHealthController __instance, ref float applyTime)
+
     {
         if (EarpieceFlashScope.Depth > 0)
             applyTime *= EarpieceRuntime.Contusion(__instance.Player);
@@ -217,6 +225,7 @@ internal static class EarpieceContusionPatch
 internal static class EarpieceTinnitusPatch
 {
     private static void Prefix(Player __instance, ref float time)
+
     {
         if (EarpieceRuntime.Is(__instance, "EP03-1"))
             time *= .25f;
@@ -238,6 +247,7 @@ internal static class EarpieceBreachPatch
 {
     private static void Prefix(WorldInteractiveObject interactive, out bool __state) => __state = (interactive as Door)?.IsBroken == true;
     private static void Postfix(WorldInteractiveObject interactive, InteractionResult interactionResult, Player user, bool __state)
+
     {
         if (!__state && interactionResult.InteractionType == EInteractionType.Breach && interactive is Door { IsBroken: true })
         {

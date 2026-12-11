@@ -141,6 +141,7 @@ internal static class BackpackVanillaGridLayout
                     if (behaviour.GetType().Name == "LayoutElement")
                     {
                         if (behaviour is UnityEngine.UI.LayoutElement element && element.GetType() == typeof(UnityEngine.UI.LayoutElement))
+
                         {
                             element.minWidth = size.X;
                             element.minHeight = size.Y;

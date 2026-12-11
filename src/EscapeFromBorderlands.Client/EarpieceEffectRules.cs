@@ -42,6 +42,7 @@ internal static class EarpieceEffectRules
         if (own && kind is "step" or "item")
             factor *= selfRoll * (key == "EP01-2" ? .5f : 1f);
         if (key == "EP11-2" && prone)
+
         {
             if (kind == "gun")
                 factor *= .5f;

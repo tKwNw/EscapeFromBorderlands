@@ -5,8 +5,10 @@ namespace EscapeFromBorderlands.Client;
 // Presentation-only: callers filter completed status snapshots, never game state.
 internal static class StatusVisibility
 {
-    internal static bool Allows(string key, bool guns, bool melee, bool backpacks, bool rigs, bool grenades = true, bool earpieces = true, bool headwear = true, bool eyewear = true)
+    internal static bool Allows(string key, bool guns, bool melee, bool backpacks, bool rigs, bool grenades = true, bool earpieces = true, bool headwear = true, bool eyewear = true, bool bodyArmor = true)
     {
+        if (key.StartsWith("armor:", StringComparison.Ordinal))
+            return bodyArmor;
         if (key.StartsWith("EW", StringComparison.Ordinal) || key.StartsWith("eyewear:", StringComparison.Ordinal) || key.StartsWith("eyewear-smoke:", StringComparison.Ordinal))
             return eyewear;
         if (key.StartsWith("HW", StringComparison.Ordinal))

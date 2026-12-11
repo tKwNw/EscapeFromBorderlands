@@ -62,6 +62,7 @@ internal static class EyewearRocketImpact
     private static void Prefix(object __instance, out EyewearDamageSources.NativeScope __state) =>
         __state = EyewearRocketDamage.Begin(__instance);
     private static Exception? Finalizer(EyewearDamageSources.NativeScope __state, Exception? __exception)
+
     {
         EyewearDamageSources.EndNative(__state);
         return __exception;

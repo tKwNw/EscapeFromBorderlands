@@ -69,6 +69,7 @@ internal static class BackpackLayoutWarmup
             BackpackVanillaGridLayout.Prepare(next.Definition);
         }
         catch (Exception error)
+
         {
             Plugin.LogSource.LogWarning($"EFB layout preparation unavailable; native opening retained: {error.Message}");
         }

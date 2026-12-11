@@ -126,6 +126,7 @@ internal static partial class Eyewear
                 continue;
             var hp = health.GetBodyPartHealth(part, false);
             if (hp.Current > 0 && hp.Maximum > 0 && hp.Current / hp.Maximum < fraction)
+
             {
                 selected = part;
                 fraction = hp.Current / hp.Maximum;

@@ -279,6 +279,8 @@ internal static class CustomBotSpawning
             var chosen = choices.Pick(random());
             if (chosen.Variant.IsHeadwear)
                 HeadwearTemplates.Convert(item, chosen.Id, inventory.Items);
+            else if (chosen.Variant.IsBodyArmor)
+                BodyArmorTemplates.ConvertItem(item, chosen.Id, inventory.Items);
             else
                 item.Template = chosen.Id;
             changed++;

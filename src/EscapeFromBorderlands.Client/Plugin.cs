@@ -10,15 +10,12 @@ using UnityEngine.SceneManagement;
 namespace EscapeFromBorderlands.Client;
 
 [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
-
 [BepInDependency("com.janky.hollywoodfx", BepInDependency.DependencyFlags.SoftDependency)]
-
 public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.tKwNw.escapefromborderlands";
     public const string PluginName = "tKwNw-EscapeFromBorderlands";
-    public const string PluginVersion = "0.50.0";
-
+    public const string PluginVersion = "0.6.0";
     internal static ReleaseLog LogSource { get; private set; } = new ReleaseLog();
     internal static Plugin Instance { get; private set; } = null!;
 
@@ -27,7 +24,6 @@ public sealed class Plugin : BaseUnityPlugin
     private float _nextHeadwearError;
     private float _nextEyewearError;
     private bool _consolidationChecked;
-
     private void MigrateLegacyClientConfig()
     {
         try
@@ -59,15 +55,13 @@ public sealed class Plugin : BaseUnityPlugin
         MigrateLegacyClientConfig();
         StatusHudSettings.Bind(Config);
         HeadwearSettings.Bind(Config);
+        BodyArmorSettings.Bind(Config);
         LegendaryGrenadeSettings.Bind(Config);
         _harmony = new Harmony(PluginGuid);
         // Install presentation first and name any failed gameplay hook, so one
         // rejected patch cannot prevent unrelated descriptions and UI loading.
         var failures = 0;
-        var patchTypes = typeof(Plugin).Assembly.GetTypes()
-            .Where(t => t.IsDefined(typeof(HarmonyPatch), false))
-            .OrderBy(t => t == typeof(ItemDescriptionPatch) || t == typeof(ItemDescriptionLabelPatch) || t == typeof(InspectItemNameColorPatch) || t == typeof(GridItemNameColorPatch) ? 0 : 1)
-            .ThenBy(t => t.FullName, StringComparer.Ordinal);
+        var patchTypes = typeof(Plugin).Assembly.GetTypes().Where(t => t.IsDefined(typeof(HarmonyPatch), false)).OrderBy(t => t == typeof(ItemDescriptionPatch) || t == typeof(ItemDescriptionLabelPatch) || t == typeof(InspectItemNameColorPatch) || t == typeof(GridItemNameColorPatch) ? 0 : 1).ThenBy(t => t.FullName, StringComparer.Ordinal);
         foreach (var type in patchTypes)
         {
             try
@@ -80,6 +74,7 @@ public sealed class Plugin : BaseUnityPlugin
                 LogSource.LogError($"Escape From Borderlands could not install {type.Name}: {e}");
             }
         }
+
         if (failures > 0)
             LogSource.LogError($"Escape From Borderlands: {failures} hook group(s) failed. The error above identifies each unavailable feature.");
         SceneManager.sceneUnloaded += GrenadeBreachDoors.SceneUnloaded;
@@ -99,7 +94,6 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     private readonly RaidPlayerSnapshot _raidPlayers = new();
-
     private void Update()
     {
         BackpackLayoutWarmup.Maintain();
@@ -109,6 +103,7 @@ public sealed class Plugin : BaseUnityPlugin
             if (Singleton<GameWorld>.Instance is null && _harmony is not null)
                 ConsolidatedHooks.Install(_harmony);
         }
+
         var world = PlayerRefresh.ActiveWorld(Singleton<GameWorld>.Instance);
         if (!ReferenceEquals(_world, world))
         {
@@ -120,6 +115,7 @@ public sealed class Plugin : BaseUnityPlugin
             if (_harmony is not null)
                 HumanCachedValueRoute.Reconcile(_harmony);
         }
+
         QuestHitCopyPolicy.Prepare();
         GrenadeInventoryPath.Prepare();
         if (world is null)
@@ -127,10 +123,12 @@ public sealed class Plugin : BaseUnityPlugin
             CombatCodeWarmup.Maintain();
             return;
         } // Menu storage still updates in LateUpdate.
+
         var trace = RaidUpdateTrace.Begin();
         EffectStatusHud.PrepareDuringSetup(world);
         trace.Phase("HUD setup");
         NativeFrameTrace.Observe();
+        WeaponStatSpikeTrace.ObserveFrame();
         trace.Phase("diagnostic frame recorder");
         InventoryCollectionSmoothing.Maintain(world);
         trace.Phase("inventory incremental collection");
@@ -138,6 +136,7 @@ public sealed class Plugin : BaseUnityPlugin
         try
         {
             EquipmentPresence.Maintain(world, _raidPlayers);
+            BodyArmor.Maintain(world);
             trace.Phase("equipment roster");
             try
             {
@@ -151,6 +150,7 @@ public sealed class Plugin : BaseUnityPlugin
                     LogSource.LogWarning($"EFB headwear update will retry: {e.Message}");
                 }
             }
+
             trace.Phase("headwear");
             try
             {
@@ -164,6 +164,7 @@ public sealed class Plugin : BaseUnityPlugin
                     LogSource.LogWarning($"EFB eyewear update will retry: {e.Message}");
                 }
             }
+
             trace.Phase("eyewear");
             AdvancedLegendaryActions.Maintain(world);
             trace.Phase("short smoke");
@@ -203,7 +204,6 @@ public sealed class Plugin : BaseUnityPlugin
     }
 
     private void LateUpdate() => ExpandedStorageNavigation.Maintain();
-
     internal static void ResetSession()
     {
         if (PlayerRefresh.Resetting)
@@ -220,6 +220,7 @@ public sealed class Plugin : BaseUnityPlugin
             CombatActorLookup.Reset();
             SessionCleanup.Run(nameof(Headwear), Headwear.Reset);
             SessionCleanup.Run(nameof(Eyewear), Eyewear.Reset);
+            SessionCleanup.Run(nameof(BodyArmor), BodyArmor.Reset);
             SessionCleanup.Run(nameof(EyewearAmmo), EyewearAmmo.Reset);
             SessionCleanup.Run(nameof(EyewearRocketDamage), EyewearRocketDamage.Reset);
             SessionCleanup.Run(nameof(ServiceWindowPlayback), ServiceWindowPlayback.Reset);

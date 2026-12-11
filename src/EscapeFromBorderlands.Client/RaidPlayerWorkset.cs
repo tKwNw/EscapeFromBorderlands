@@ -24,6 +24,7 @@ internal sealed class RaidPlayerWorkset
     private int ExtraRevision;
 
     internal RaidPlayerWorkset(Action<RaidPlayerWorkset> additional, Func<int>? additionalChanges = null)
+
     {
         Additional = additional;
         AdditionalChanges = additionalChanges;
@@ -32,6 +33,7 @@ internal sealed class RaidPlayerWorkset
     }
     private int Compare(Player a, Player b) => Snapshot!.Order(a).CompareTo(Snapshot.Order(b));
     internal RaidPlayerWorkset Select(RaidPlayerSnapshot snapshot, GearKind gear, bool humans = false, bool humansOnly = false)
+
     {
         Snapshot = snapshot;
         Gear = gear;
@@ -97,6 +99,7 @@ internal sealed class RaidPlayerWorkset
         ExtraRevision = AdditionalChanges?.Invoke() ?? 0;
     }
     internal void Add(Player player)
+
     {
         if ((!HumansOnly || ActorCapabilities.IsHuman(player)) && Snapshot!.Contains(player) && Seen.Add(player))
             Candidates.Add(player);
@@ -151,6 +154,7 @@ internal sealed class RaidPlayerWorkset
             get; private set;
         }
         internal Enumerator(RaidPlayerWorkset work)
+
         {
             Work = work;
             Index = 0;
@@ -161,6 +165,7 @@ internal sealed class RaidPlayerWorkset
         public bool MoveNext()
         {
             if (Revision != EquipmentPresence.Revision || Work.ExtraRevision != (Work.AdditionalChanges?.Invoke() ?? 0))
+
             {
                 Work.Rebuild();
                 Revision = Work.Revision;

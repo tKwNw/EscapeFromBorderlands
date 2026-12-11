@@ -150,6 +150,7 @@ internal static class PlayerRefresh
             var player = pair.Key;
             var pending = pair.Value;
             if (!CanObserve(player) || !IsRegistered(world, player))
+
             {
                 Requests.Remove(player);
                 continue;

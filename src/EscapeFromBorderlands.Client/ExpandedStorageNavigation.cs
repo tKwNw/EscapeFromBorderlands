@@ -86,6 +86,7 @@ internal static class ExpandedStorageNavigation
     }
 
     private static void Report(Exception error)
+
     {
         if (!Warned)
         {
@@ -124,6 +125,7 @@ internal static class ExpandedStorageNavigation
         if (binding.AttachedSession is { } attached && ReferenceEquals(attached.Scroll, scroll))
             return attached;
         if (!Sessions.TryGetValue(scroll, out var session))
+
         {
             Sessions[scroll] = session = new Session(scroll);
             OpenSessions.Add(session);
@@ -172,6 +174,7 @@ internal static class ExpandedStorageNavigation
             DeadWindows.Clear();
             foreach (var pair in Windows)
                 if (pair.Key == null)
+
                 {
                     if (pair.Value.Wrapper != null)
                         UnityEngine.Object.Destroy(pair.Value.Wrapper.gameObject);
@@ -287,6 +290,7 @@ internal static class ExpandedStorageNavigation
             get
             {
                 if (WindowSeen != WindowRevision)
+
                 {
                     Windows.TryGetValue(Root, out CachedWindow);
                     WindowSeen = WindowRevision;
@@ -376,6 +380,7 @@ internal static class ExpandedStorageNavigation
         }
 
         internal void RestoreScales()
+
         {
             for (var i = 0; i < Grids.Length; i++)
                 if (Grids[i] != null)
@@ -602,6 +607,7 @@ internal static class ExpandedStorageNavigation
     }
 
     private static void StopHorizontal(Component scroll)
+
     {
         if (Get(scroll, "velocity") is Vector2 velocity && velocity.x != 0f)
             Set(scroll, "velocity", new Vector2(0f, velocity.y));
@@ -632,6 +638,7 @@ internal static class ExpandedStorageNavigation
     }
 
     private static RectTransform Rect(string name, Transform parent)
+
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.layer = parent.gameObject.layer;
@@ -640,6 +647,7 @@ internal static class ExpandedStorageNavigation
         return rect;
     }
     private static void Stretch(RectTransform rect)
+
     {
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
@@ -647,6 +655,7 @@ internal static class ExpandedStorageNavigation
         rect.anchoredPosition = Vector2.zero;
     }
     private static PropertyInfo Property(object obj, string name)
+
     {
         var key = (obj.GetType(), name);
         if (!Properties.TryGetValue(key, out var property))
@@ -696,6 +705,7 @@ internal static class ExpandedStorageNavigation
         member.SetValue(obj, value);
     }
     private static void EnumValue(object obj, string property, string value)
+
     {
         var p = AccessTools.Property(obj.GetType(), property);
         p.SetValue(obj, Enum.Parse(p.PropertyType, value));

@@ -183,6 +183,8 @@ public sealed class RarityMod(
             }
             if (variant.IsHeadwear && databaseService.GetItems().TryGetValue(new MongoId(variant.TemplateId), out var helmet))
                 HeadwearTemplates.Apply(helmet, variant, databaseService.GetItems(), cloner, CopySectionLocales);
+            if (variant.IsBodyArmor && databaseService.GetItems().TryGetValue(new MongoId(variant.TemplateId), out var bodyArmor))
+                BodyArmorTemplates.Apply(bodyArmor, variant, databaseService.GetItems(), cloner, CopySectionLocales);
             WhitelistCloneForEquipmentSlots(source.EquipmentSlots, variant.TemplateId);
             // Concrete backpack stock is filtered by the generator hook. Keep
             // owned bags eligible for ordinary resale when trading is enabled.
@@ -394,6 +396,8 @@ public sealed class RarityMod(
                 child.Template = new MongoId(RigPanelId(variant, child.SlotId!));
         if (variant.IsHeadwear)
             HeadwearTemplates.Convert(root, new MongoId(variant.TemplateId), preset.Items);
+        if (variant.IsBodyArmor)
+            BodyArmorTemplates.ConvertItem(root, new MongoId(variant.TemplateId), preset.Items);
         root.Id = new MongoId();
         root.Template = new MongoId(variant.TemplateId);
         root.ParentId = null;

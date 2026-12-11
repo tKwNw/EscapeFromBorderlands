@@ -197,6 +197,7 @@ internal sealed class ReusableGrenadeExplosive : IExplosiveItem
     private readonly IExplosiveItem Source;
     private readonly float Damage, Radius, Fragments;
     internal ReusableGrenadeExplosive(IExplosiveItem source, float damage, float radius, float fragments)
+
     {
         Source = source;
         Damage = damage;
@@ -269,6 +270,7 @@ internal static class ReusableGrenadeSelectorResultPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(AccessTools.TypeByName("EFT.UI.GrenadeSelector"), "GetGrenade");
     private static void Postfix(ref ThrowWeap __result)
+
     {
         if (__result is not null && !ReusableGrenadeRuntime.Usable(__result))
             __result = null!;

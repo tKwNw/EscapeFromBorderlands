@@ -30,6 +30,7 @@ internal static class BackpackRuntime
         public void Arm(string key, float seconds) => Until[key] = Time.time + seconds;
         public void Cooldown(string key, float seconds) => Arm("cd:" + key, seconds);
     }
+
     internal sealed class State
     {
         public Player Player = null!;
@@ -38,6 +39,7 @@ internal static class BackpackRuntime
         public Ledger Record = null!;
         public string Key => Roll.Definition.BackpackEffect!.Key;
         public bool TracksLoot => Key is "BP26-1" or "BP24-2";
+
         public Vector3 Previous;
         public float LastTick, SprintSeconds, SprintDistance, ProneSeconds;
         public float JumpHorizontal, LastJump;
@@ -46,6 +48,7 @@ internal static class BackpackRuntime
         public readonly HashSet<string> Contents = new(StringComparer.Ordinal);
         public bool ContentsChanged;
     }
+
     internal static readonly Dictionary<Player, State> States = new();
     private static readonly HashSet<Player> EquipmentChanges = new();
     internal static readonly Dictionary<string, Ledger> Records = new(StringComparer.Ordinal);
@@ -56,6 +59,7 @@ internal static class BackpackRuntime
         internal GClass774 Leg = null!, Arm = null!;
         internal GClass848<float>? LegCapacity, ArmCapacity, LegRecovery, ArmRecovery, Oxygen, Aim, Sprint;
     }
+
     private static readonly Dictionary<Player, Endpoints> RegisteredEndpoints = new();
     private static readonly List<Player> RemovedPlayers = new();
     private static GameWorld? World;
@@ -69,9 +73,7 @@ internal static class BackpackRuntime
         work.Add(MilkPainkillers);
         work.Add(RegisteredEndpoints);
     });
-    private static readonly MethodInfo PainkillerFactory = typeof(ActiveHealthController.GClass3008).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
-        .Single(m => m.Name == "Create" && m.IsGenericMethodDefinition && m.GetParameters().Length == 8)
-        .MakeGenericMethod(typeof(ActiveHealthController).GetNestedType("PainKiller", BindingFlags.Public | BindingFlags.NonPublic)!);
+    private static readonly MethodInfo PainkillerFactory = typeof(ActiveHealthController.GClass3008).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic).Single(m => m.Name == "Create" && m.IsGenericMethodDefinition && m.GetParameters().Length == 8).MakeGenericMethod(typeof(ActiveHealthController).GetNestedType("PainKiller", BindingFlags.Public | BindingFlags.NonPublic)!);
     internal static Item? Worn(Player? p) => p?.InventoryController?.Inventory?.Equipment.GetSlot(EquipmentSlot.Backpack)?.ContainedItem;
     internal static State? Get(Player? p, bool observed = false)
     {
@@ -91,18 +93,28 @@ internal static class BackpackRuntime
             States.Remove(p);
             EquipmentChanges.Add(p);
         }
+
         if (bag is null || !RarityResolver.TryGetDefinition(bag, out var d) || d.BackpackEffect is null)
             return null;
         if (previous is not null && previous.Bag.Id == bag.Id)
             return previous;
         var record = Records.TryGetValue(p.ProfileId, out var r) ? r : Records[p.ProfileId] = new Ledger();
-        var s = new State { Player = p, Bag = bag, Roll = RarityResolver.Resolve(bag)!, Record = record, Previous = p.Position, LastTick = Time.time };
+        var s = new State
+        {
+            Player = p,
+            Bag = bag,
+            Roll = RarityResolver.Resolve(bag)!,
+            Record = record,
+            Previous = p.Position,
+            LastTick = Time.time
+        };
         if (ActorCapabilities.IsHuman(p) && s.TracksLoot)
             foreach (var item in bag.GetAllItems())
                 s.Contents.Add(item.Id);
         States[p] = s;
         return s;
     }
+
     internal static bool Is(Player? p, string key) => Get(p)?.Key == key;
     internal static Player? Actor(object? value)
     {
@@ -124,6 +136,7 @@ internal static class BackpackRuntime
         var profile = Native.Get(value, "ProfileId")?.ToString() ?? Native.Get(value, "Id")?.ToString();
         return World?.RegisteredPlayers.OfType<Player>().FirstOrDefault(x => x.ProfileId == profile);
     }
+
     internal static void Reset()
     {
         TickPlayers.Clear();
@@ -148,6 +161,7 @@ internal static class BackpackRuntime
             Resetting = false;
         }
     }
+
     internal static void Maintain(GameWorld? world, RaidPlayerSnapshot snapshot)
     {
         if (World != world)
@@ -157,6 +171,7 @@ internal static class BackpackRuntime
             if (world is not null)
                 BackpackRaidReport.BeginRaid();
         }
+
         // Free-grenade hand cleanup must survive unequipping Fireball.
         BackpackGrenadeAction.Maintain(world);
         if (world is null || Time.time < ScanTime)
@@ -175,6 +190,7 @@ internal static class BackpackRuntime
                 EquipmentChanges.Remove(old);
                 MilkPainkillers.Remove(old);
             }
+
             RemovedPlayers.Clear();
             foreach (var p in RegisteredEndpoints.Keys)
                 if (!snapshot.Contains(p))
@@ -186,6 +202,7 @@ internal static class BackpackRuntime
         {
             RemovedPlayers.Clear();
         }
+
         foreach (var player in TickPlayers.Select(snapshot, GearKind.Backpack, humans: true, humansOnly: true))
         {
             if (!PlayerRefresh.CanObserve(player))
@@ -198,6 +215,7 @@ internal static class BackpackRuntime
                 milkPainkiller.ForceRemove();
                 MilkPainkillers.Remove(player);
             }
+
             if (s is null)
             {
                 if (equipmentChanged)
@@ -210,15 +228,18 @@ internal static class BackpackRuntime
                         player.ProceduralWeaponAnimation.UpdateWeaponVariables();
                     }
                 }
+
                 if (world.MainPlayer == player)
                     BackpackRaidReport.Capture(s);
                 continue;
             }
+
             if (equipmentChanged && player.HandsController is Player.FirearmController equippedFirearm)
             {
                 equippedFirearm.RecalculateErgonomic();
                 player.ProceduralWeaponAnimation.UpdateWeaponVariables();
             }
+
             if (s.Key == "BP07-1")
                 BackpackGrenadeAction.Preload(world);
             var dt = Math.Min(.25f, Math.Max(0f, Time.time - s.LastTick));
@@ -234,6 +255,7 @@ internal static class BackpackRuntime
                 if (distance > 15f || input < .0001f)
                     distance = 0f;
             }
+
             var moving = input > .0001f;
             var sprint = player.MovementContext.IsSprintEnabled && moving && (!ActorCapabilities.UsesStamina(player) || player.Physical.Stamina.Current > 0f);
             var previousSprintSeconds = s.SprintSeconds;
@@ -244,6 +266,7 @@ internal static class BackpackRuntime
                 s.JumpCharged = true;
                 s.SprintDistance -= 50f;
             }
+
             if (s.Key == "BP34-1" && sprint)
                 s.Record.Arm("walkLockout", 10f);
             if (s.Key == "BP31-2")
@@ -254,11 +277,13 @@ internal static class BackpackRuntime
                 if (s.ProneSeconds >= 5f)
                     s.ColdCharge = true;
             }
+
             if (s.Key == "BP03-3" && ActorCapabilities.UsesStamina(player) && BackpackRules.FreightBrake(s.PreviousSprint, previousSprintSeconds, sprint) && s.Record.Ready(s.Key))
             {
                 RestoreLeg(player, .2f);
                 s.Record.Cooldown(s.Key, 30f);
             }
+
             if (!sprint)
                 s.SprintCostObserved = false;
             s.PreviousSprint = sprint;
@@ -269,6 +294,7 @@ internal static class BackpackRuntime
                 RestoreLeg(player, .75f);
                 s.Record.Cooldown(s.Key, 180f);
             }
+
             if (s.Key == "BP37-2" && s.Record.Active("milk"))
             {
                 if (!MilkPainkillers.TryGetValue(player, out var painkiller) || !painkiller.Existing)
@@ -277,11 +303,13 @@ internal static class BackpackRuntime
                 player.ActiveHealthController.ChangeEnergy(dt);
                 player.ActiveHealthController.ChangeHydration(dt);
             }
+
             if (s.ContentsChanged)
             {
                 s.ContentsChanged = false;
                 ObserveContents(s);
             }
+
             if (world.MainPlayer == player)
                 BackpackRaidReport.Capture(s);
             BackpackNative.Maintain(s, dt);
@@ -295,6 +323,7 @@ internal static class BackpackRuntime
             }
         }
     }
+
     private static void Register(Player p)
     {
         if (!ActorCapabilities.UsesStamina(p))
@@ -302,6 +331,7 @@ internal static class BackpackRuntime
             ForgetEndpoints(p);
             return;
         }
+
         var physical = p.Physical;
         if (physical is null)
             return;
@@ -318,15 +348,14 @@ internal static class BackpackRuntime
             aim = full.Consumptions[Physical.EConsumptionType.Aim].Delta;
             sprint = full.Consumptions[Physical.EConsumptionType.Sprint].Delta;
         }
+
         if (RegisteredEndpoints.TryGetValue(p, out var old))
         {
-            if (ReferenceEquals(old.Leg, leg) && ReferenceEquals(old.Arm, arm) &&
-                ReferenceEquals(old.LegCapacity, legCapacity) && ReferenceEquals(old.ArmCapacity, armCapacity) &&
-                ReferenceEquals(old.LegRecovery, legRecovery) && ReferenceEquals(old.ArmRecovery, armRecovery) &&
-                ReferenceEquals(old.Oxygen, oxygen) && ReferenceEquals(old.Aim, aim) && ReferenceEquals(old.Sprint, sprint))
+            if (ReferenceEquals(old.Leg, leg) && ReferenceEquals(old.Arm, arm) && ReferenceEquals(old.LegCapacity, legCapacity) && ReferenceEquals(old.ArmCapacity, armCapacity) && ReferenceEquals(old.LegRecovery, legRecovery) && ReferenceEquals(old.ArmRecovery, armRecovery) && ReferenceEquals(old.Oxygen, oxygen) && ReferenceEquals(old.Aim, aim) && ReferenceEquals(old.Sprint, sprint))
                 return;
             ForgetEndpoints(p);
         }
+
         RegisteredEndpoints[p] = new Endpoints
         {
             Leg = leg,
@@ -349,16 +378,19 @@ internal static class BackpackRuntime
         Bind(aim, p, "aimCost");
         Bind(sprint, p, "sprintCost");
     }
+
     private static void Bind(GClass848<float>? endpoint, Player p, string kind)
     {
         if (endpoint is not null)
             Values[endpoint] = (p, kind);
     }
+
     private static void Unbind(GClass848<float>? endpoint, Player p)
     {
         if (endpoint is not null && Values.TryGetValue(endpoint, out var old) && ReferenceEquals(old.Player, p))
             Values.Remove(endpoint);
     }
+
     internal static void ForgetEndpoints(Player p)
     {
         if (!RegisteredEndpoints.Remove(p, out var old))
@@ -375,14 +407,15 @@ internal static class BackpackRuntime
         Unbind(old.Aim, p);
         Unbind(old.Sprint, p);
     }
+
     internal static void InventoryChanged(Player player, ItemAddress? address)
     {
         if (!ActorCapabilities.IsHuman(player))
             return;
-        if (States.TryGetValue(player, out var state) && state.TracksLoot && !state.ContentsChanged &&
-            AddressInBag(address, state.Bag))
+        if (States.TryGetValue(player, out var state) && state.TracksLoot && !state.ContentsChanged && AddressInBag(address, state.Bag))
             state.ContentsChanged = true;
     }
+
     private static bool AddressInBag(ItemAddress? address, Item bag)
     {
         // The from/to address still identifies the container after a move.
@@ -397,14 +430,17 @@ internal static class BackpackRuntime
             if (parent is InventoryEquipment || !visited.Add(parent))
                 return false;
         }
+
         return false;
     }
+
     private sealed class AncestorReferenceComparer : IEqualityComparer<Item>
     {
         internal static readonly AncestorReferenceComparer Instance = new();
         public bool Equals(Item? x, Item? y) => ReferenceEquals(x, y);
         public int GetHashCode(Item item) => System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(item);
     }
+
     private static void ObserveContents(State s)
     {
         var current = s.Bag.GetAllItems().Where(i => i.Id != s.Bag.Id).ToArray();
@@ -420,10 +456,12 @@ internal static class BackpackRuntime
             if (s.Key == "BP24-2" && item.SpawnedInSession && BackpackNative.BarterCategory(item) is { } category)
                 s.Record.Categories.Add(category);
         }
+
         s.Contents.Clear();
         foreach (var item in current)
             s.Contents.Add(item.Id);
     }
+
     internal static float Movement(Player p) => Movement(p, Get(p));
     private static float Movement(Player p, State? s)
     {
@@ -458,11 +496,13 @@ internal static class BackpackRuntime
                 return 1f;
         }
     }
+
     internal static float MotionFactor(Player p)
     {
         var s = Get(p);
         return Movement(p, s) * (s?.Roll.Backpack.Movement ?? 1f);
     }
+
     internal static float Value(Player p, string kind, bool observed = false)
     {
         if (!ActorCapabilities.UsesStamina(p))
@@ -488,9 +528,12 @@ internal static class BackpackRuntime
                 factor *= .8f;
             return factor;
         }
+
         return 1f;
     }
+
     internal static float Weight(Player p, float original) => ActorCapabilities.IsHuman(p) ? BagWeight(p, original) : original;
+    internal static float CarryFactor(Player p) => Get(p)?.Roll.Backpack.OverweightThreshold ?? 1f;
     internal static float Noise(Player p, string kind) => ActorCapabilities.IsHuman(p) ? BagNoise(p, kind) * ChestRigRuntime.Noise(p, kind) : 1f;
     internal static float CarriedWeightFactor(Player p, Item item)
     {
@@ -501,6 +544,7 @@ internal static class BackpackRuntime
             return 1f;
         return item.Id == s.Bag.Id ? s.Roll.Backpack.FrameWeight : s.Roll.Backpack.ContentsWeight;
     }
+
     private static float BagWeight(Player p, float original)
     {
         var s = Get(p);
@@ -512,6 +556,7 @@ internal static class BackpackRuntime
         var adjusted = original - empty * (1f - s.Roll.Backpack.FrameWeight) - contents * (1f - cargo);
         return Math.Max(0f, adjusted);
     }
+
     private static float BagNoise(Player p, string kind)
     {
         var s = Get(p);
@@ -531,6 +576,7 @@ internal static class BackpackRuntime
             factor *= .5f;
         return factor;
     }
+
     internal static void RestoreLeg(Player p, float fraction)
     {
         if (!ActorCapabilities.UsesStamina(p))
@@ -538,6 +584,7 @@ internal static class BackpackRuntime
         var st = p.Physical.Stamina;
         st.UpdateStamina(Math.Min(st.TotalCapacity, st.Current + st.TotalCapacity * fraction));
     }
+
     internal static bool BlackLeg(Player p) => p.ActiveHealthController.IsBodyPartDestroyed(EBodyPart.LeftLeg) || p.ActiveHealthController.IsBodyPartDestroyed(EBodyPart.RightLeg);
     internal static bool Woods(Player p)
     {
@@ -546,16 +593,17 @@ internal static class BackpackRuntime
             id = p.Location;
         return BackpackRules.IsWoods(id);
     }
+
     internal static bool Daytime()
     {
         var clock = Singleton<GameWorld>.Instance?.GameDateTime;
         var date = clock is null ? DateTime.MinValue : BackpackMovementInputs.Date(clock);
         return date.Hour >= 6 && date.Hour < 20;
     }
+
     internal static bool Milestone(State s) => s.Record.Distance.TryGetValue(s.Key, out var d) && d >= 1000f;
-    internal static bool LoadedPrimaries(Player p) => new[] { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon }.All(slot => p.InventoryController.Inventory.Equipment.GetSlot(slot).ContainedItem is Weapon w && (w.GetCurrentMagazineCount() > 0 || w.Chambers.Any(c => c.ContainedItem is Ammo a && !a.IsUsed)));
-    internal static bool AimingLoadedPrimary(Player p) => LoadedPrimaries(p) && p.HandsController is Player.FirearmController held &&
-        new[] { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon }.Any(slot => p.InventoryController.Inventory.Equipment.GetSlot(slot).ContainedItem?.Id == held.Weapon.Id);
+    internal static bool LoadedPrimaries(Player p) => LoadedPrimary(p, EquipmentSlot.FirstPrimaryWeapon) && LoadedPrimary(p, EquipmentSlot.SecondPrimaryWeapon);
+    internal static bool AimingLoadedPrimary(Player p) => LoadedPrimaries(p) && p.HandsController is Player.FirearmController held && (p.InventoryController.Inventory.Equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon).ContainedItem?.Id == held.Weapon.Id || p.InventoryController.Inventory.Equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon).ContainedItem?.Id == held.Weapon.Id);
     internal static void Acquired(Player p, Item source, Item received, bool external)
     {
         if (!ActorCapabilities.IsHuman(p))
@@ -584,6 +632,7 @@ internal static class BackpackRuntime
                 s.Record.Categories.Add(category);
         }
     }
+
     internal static bool MainGridFull(Item bag)
     {
         if (BackpackMovementInputs.TryMainGridFull(bag, out var full))
@@ -596,18 +645,20 @@ internal static class BackpackRuntime
             return Convert.ToInt32(free) == 0;
         var capacity = Native.Number(grid, "GridWidth") * Native.Number(grid, "GridHeight");
         var cells = Native.Items(Native.Get(grid, "Items")).OfType<Item>().Sum(i =>
-{
-    var size = i.CalculateCellSize();
-    return size.X * size.Y;
-});
+        {
+            var size = i.CalculateCellSize();
+            return size.X * size.Y;
+        });
         return capacity > 0f && cells >= capacity;
     }
+
     internal static void Searched(Player p, Item item)
     {
         var s = Get(p);
         if (s?.Key == "BP01-3")
             s.Record.Containers.Add(item.Id);
     }
+
     internal static void Check(Player p, string weaponId, int bit)
     {
         var s = Get(p);
@@ -622,6 +673,7 @@ internal static class BackpackRuntime
         else
             s.Record.Checklist[weaponId] = value;
     }
+
     internal static void Traversal(Player p, string action)
     {
         var s = Get(p);
@@ -632,12 +684,13 @@ internal static class BackpackRuntime
         s.Record.Traversal = action;
         s.Record.LastTraversal = Time.time;
     }
+
     internal static float TraversalFactor(Player p, string action)
     {
         var s = Get(p);
-        return s?.Key == "BP40-2" && s.Record.Traversal.Length > 0 && s.Record.Traversal != action &&
-            Time.time - s.Record.LastTraversal <= 5f ? .8f : 1f;
+        return s?.Key == "BP40-2" && s.Record.Traversal.Length > 0 && s.Record.Traversal != action && Time.time - s.Record.LastTraversal <= 5f ? .8f : 1f;
     }
+
     internal static void Jump(Player p)
     {
         var s = Get(p);
@@ -651,12 +704,19 @@ internal static class BackpackRuntime
             s.JumpCharged = false;
             s.JumpHorizontal = .9f;
         }
-        if (s.Key == "BP39-1" && p.InputDirection.y > .1f && p.HandsController is Player.FirearmController f && f.Weapon.WeapClass == "pistol" && new[] { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon }.All(slot => p.InventoryController.Inventory.Equipment.GetSlot(slot).ContainedItem is null))
+
+        if (s.Key == "BP39-1" && p.InputDirection.y > .1f && p.HandsController is Player.FirearmController f && f.Weapon.WeapClass == "pistol" && new[]
+        {
+            EquipmentSlot.FirstPrimaryWeapon,
+            EquipmentSlot.SecondPrimaryWeapon
+        }.All(slot => p.InventoryController.Inventory.Equipment.GetSlot(slot).ContainedItem is null))
             s.JumpHorizontal = 1.4f;
     }
-    internal static State? GroundCheck(MovementContext movement)
+
+    internal static State? GroundCheck(MovementContext movement) => GroundCheck(movement, Actor(movement));
+    internal static State? GroundCheck(MovementContext movement, Player? player)
     {
-        var s = Get(Actor(movement));
+        var s = Get(player);
         if (s is null)
             return null;
         if (!movement.IsGrounded)
@@ -664,8 +724,10 @@ internal static class BackpackRuntime
             s.WasAirborne = true;
             return null;
         }
+
         return s.WasAirborne ? s : null;
     }
+
     internal static void Landed(State? s)
     {
         if (s is null)
@@ -675,6 +737,7 @@ internal static class BackpackRuntime
         s.Jumped = false;
         s.JumpHorizontal = 0f;
     }
+
     internal static void Painkiller(Player p, float seconds)
     {
         if (MilkPainkillers.TryGetValue(p, out var effect) && effect.Existing)
@@ -682,9 +745,22 @@ internal static class BackpackRuntime
             effect.AddWorkTime(seconds, true);
             return;
         }
+
         Action<ActiveHealthController.GClass3008> initialize = e => Native.Call(e, "StoreValues", "575146b724597720a27126d5", seconds);
         effect = (ActiveHealthController.GClass3008)PainkillerFactory.Invoke(null, new object?[] { p.ActiveHealthController, EBodyPart.Head, 0f, seconds, 0f, 1f, Native.Get(p.ActiveHealthController, "UpdateTime"), initialize })!;
         MilkPainkillers[p] = effect;
+    }
+
+    private static bool LoadedPrimary(Player p, EquipmentSlot slot)
+    {
+        if (p.InventoryController.Inventory.Equipment.GetSlot(slot).ContainedItem is not Weapon weapon)
+            return false;
+        if (weapon.GetCurrentMagazineCount() > 0)
+            return true;
+        foreach (var chamber in weapon.Chambers)
+            if (chamber.ContainedItem is Ammo round && !round.IsUsed)
+                return true;
+        return false;
     }
 }
 
@@ -693,12 +769,24 @@ internal static class Native
     private static readonly Dictionary<(Type, string), MemberInfo?> Members = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type Type, string Name, int Arity), MethodInfo?> Calls = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type Type, string Name), MemberInfo?> Setters = new();
-    private static class ItemComponent<T> where T : class
+    private static class ItemComponent<T>
+        where T : class
     {
-        internal static readonly MethodInfo Method = typeof(Item).GetMethods()
-            .First(m => m.Name == "GetItemComponent" && m.IsGenericMethodDefinition && m.GetParameters().Length == 0)
-            .MakeGenericMethod(typeof(T));
+        internal static readonly MethodInfo Method = typeof(Item).GetMethods().First(m => m.Name == "GetItemComponent" && m.IsGenericMethodDefinition && m.GetParameters().Length == 0).MakeGenericMethod(typeof(T));
+        internal static readonly Func<Item, T>? Read = Bind();
+        private static Func<Item, T>? Bind()
+        {
+            try
+            {
+                return (Func<Item, T>)Method.CreateDelegate(typeof(Func<Item, T>));
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
     }
+
     internal static object? Get(object? obj, string name)
     {
         if (obj is null)
@@ -708,6 +796,7 @@ internal static class Native
             Members[key] = m = (MemberInfo?)AccessTools.Property(key.Item1, name) ?? AccessTools.Field(key.Item1, name);
         return m is PropertyInfo p ? p.GetValue(obj) : m is FieldInfo f ? f.GetValue(obj) : null;
     }
+
     internal static void Set(object obj, string name, object? value)
     {
         var member = Setters.GetOrAdd((obj.GetType(), name), static key =>
@@ -720,15 +809,28 @@ internal static class Native
         else if (member is FieldInfo field)
             field.SetValue(obj, value);
     }
+
     internal static object? Call(object obj, string name, params object?[] args)
     {
-        var method = Calls.GetOrAdd((obj.GetType(), name, args.Length), static key =>
-            AccessTools.GetDeclaredMethods(key.Type).Concat(key.Type.GetMethods())
-                .FirstOrDefault(m => m.Name == key.Name && !m.ContainsGenericParameters && m.GetParameters().Length == key.Arity));
+        var method = Calls.GetOrAdd((obj.GetType(), name, args.Length), static key => AccessTools.GetDeclaredMethods(key.Type).Concat(key.Type.GetMethods()).FirstOrDefault(m => m.Name == key.Name && !m.ContainsGenericParameters && m.GetParameters().Length == key.Arity));
         return method?.Invoke(obj, args);
     }
-    internal static T? Component<T>(Item item) where T : class =>
-        ItemComponent<T>.Method.Invoke(item, null) as T;
+
+    internal static T? Component<T>(Item item)
+        where T : class
+    {
+        if (item is null || item.GetType().Assembly != typeof(Item).Assembly || ItemComponent<T>.Read is not { } read)
+            return ItemComponent<T>.Method.Invoke(item, null) as T;
+        try
+        {
+            return read(item);
+        }
+        catch (Exception error)
+        {
+            throw new TargetInvocationException(error);
+        }
+    }
+
     internal static float Number(object obj, string name) => Get(obj, name) is { } n ? Convert.ToSingle(n) : 0f;
     internal static IEnumerable<object> Items(object? value) => value is IEnumerable e ? e.Cast<object>() : Enumerable.Empty<object>();
 }

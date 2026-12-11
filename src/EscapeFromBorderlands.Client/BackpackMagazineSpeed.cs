@@ -36,6 +36,7 @@ internal static class BackpackMagazineSpeedPatch
             {
                 var factory = constructor.DeclaringType == LoadType ? nameof(Load) : constructor.DeclaringType == UnloadType ? nameof(Unload) : null;
                 if (factory is not null)
+
                 {
                     instruction.opcode = OpCodes.Call;
                     instruction.operand = AccessTools.Method(typeof(BackpackMagazineSpeedPatch), factory);

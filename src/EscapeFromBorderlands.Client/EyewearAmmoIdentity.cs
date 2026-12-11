@@ -30,6 +30,7 @@ internal static class EyewearAmmoIdentity
     private static int Generation;
 
     internal static void Reset()
+
     {
         Current = null;
         Bullets = new();
@@ -86,6 +87,7 @@ internal static class EyewearRetainedShotScope
     private static void Prefix(Player? ____player, AmmoItemClass ammo, out EyewearAmmoIdentity.Scope __state) =>
         __state = EyewearAmmoIdentity.Begin(____player, ammo);
     private static Exception? Finalizer(EyewearAmmoIdentity.Scope __state, Exception? __exception)
+
     {
         EyewearAmmoIdentity.End(__state);
         return __exception;

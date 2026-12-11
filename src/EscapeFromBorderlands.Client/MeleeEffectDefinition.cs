@@ -117,6 +117,10 @@ internal sealed class MeleeEffectDefinition
     {
         get; set;
     }
+    public float BleedingHitArmStaminaFraction
+    {
+        get; set;
+    }
     public float KillArmStaminaFraction
     {
         get; set;

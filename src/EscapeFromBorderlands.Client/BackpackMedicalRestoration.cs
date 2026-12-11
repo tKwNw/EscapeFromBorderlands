@@ -65,6 +65,7 @@ internal static class BackpackMedRestorationScopePatch
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController).GetNestedType("MedEffect", BindingFlags.NonPublic), "RegularUpdate");
     private static void Prefix(object __instance, out BackpackMedicalRestoration.Scope? __state) => __state = BackpackMedicalRestoration.Enter(__instance, false);
     private static Exception? Finalizer(BackpackMedicalRestoration.Scope? __state, Exception? __exception)
+
     {
         BackpackMedicalRestoration.Exit(__state);
         return __exception;

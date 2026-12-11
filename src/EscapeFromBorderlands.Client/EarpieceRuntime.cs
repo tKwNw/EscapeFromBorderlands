@@ -26,26 +26,35 @@ internal static class EarpieceRuntime
         internal string StatusNotice = "";
         internal string Key => Effect.Key;
     }
+
     internal sealed class Shot
     {
-        internal Shot? Previous; internal Weapon Weapon = null!; internal float Damage;
+        internal Shot? Previous;
+        internal Weapon Weapon = null!;
+        internal float Damage;
     }
+
     internal static readonly Dictionary<Player, State> States = new();
     private static readonly Dictionary<string, Dictionary<string, float>> Cooldowns = new(StringComparer.Ordinal);
     private static readonly HashSet<Player> Changed = new();
     private static readonly HashSet<Player> Stale = new();
     private static readonly List<string> StaleCooldowns = new();
-    private static readonly EquipmentSlot[] RechargeSlots = { EquipmentSlot.Pockets, EquipmentSlot.TacticalVest };
+    private static readonly EquipmentSlot[] RechargeSlots =
+    {
+        EquipmentSlot.Pockets,
+        EquipmentSlot.TacticalVest
+    };
     private static readonly HashSet<string> Deaths = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal);
-    [ThreadStatic] internal static Shot? CurrentShot;
+    [ThreadStatic]
+    internal static Shot? CurrentShot;
     private static bool Resetting;
     private static float NextTick;
     private static readonly RaidPlayerWorkset TickPlayers = new(static work =>
-{
-    work.Add(States);
-    work.Add(Changed);
-});
+    {
+        work.Add(States);
+        work.Add(Changed);
+    });
     internal static State? Get(Player? player, bool observed = false)
     {
         State? old = null;
@@ -57,6 +66,7 @@ internal static class EarpieceRuntime
                 Forget(player);
             return null;
         }
+
         var item = EquipmentPresence.Worn(player, GearKind.Earpiece);
         if (old is not null && (ReferenceEquals(old.Item, item) || item?.Id == old.Item.Id))
             return old;
@@ -65,6 +75,7 @@ internal static class EarpieceRuntime
             States.Remove(player);
             Changed.Add(player);
         }
+
         if (item is null || RarityResolver.Resolve(item) is not { Definition.IsEarpiece: true } roll)
             return null;
         if (!Cooldowns.TryGetValue(player.ProfileId, out var cooldowns))
@@ -85,14 +96,13 @@ internal static class EarpieceRuntime
         Changed.Add(player);
         return s;
     }
+
     internal static bool Is(Player? p, string key) => Get(p)?.Key == key;
     // Only this group can require a firearm stat or animation refresh. The
     // cartridge, audio and movement hooks still see every worn earpiece.
-    internal static bool ChangesFirearm(Player? p, bool observed = false) => Get(p, observed) is { } s &&
-        (s.Roll.Earpiece.Aim != 1f || s.Roll.Earpiece.Draw != 1f ||
-         s.Key is "EP01-4" or "EP02-5" or "EP03-3" or "EP04-1" or "EP04-2" or "EP04-3" or
-             "EP06-3" or "EP06-5" or "EP08-1" or "EP08-3" or "EP09-3" or "EP10-1" or "EP10-2" or "EP11-3");
+    internal static bool ChangesFirearm(Player? p, bool observed = false) => Get(p, observed) is { } s && (s.Roll.Earpiece.Aim != 1f || s.Roll.Earpiece.Draw != 1f || s.Key is "EP01-4" or "EP02-5" or "EP03-3" or "EP04-1" or "EP04-2" or "EP04-3" or "EP06-3" or "EP06-5" or "EP08-1" or "EP08-3" or "EP09-3" or "EP10-1" or "EP10-2" or "EP11-3");
     internal static State? Listener => Get(Singleton<GameWorld>.Instance?.MainPlayer);
+
     internal static bool Moving(Player p) => p.InputDirection.sqrMagnitude > .0001f;
     private static string Kind(Item? item) => item is Weapon ? "firearm" : item is KnifeItemClass ? "melee" : "other";
     internal static void Suspend() => Resetting = true;
@@ -102,6 +112,7 @@ internal static class EarpieceRuntime
         Changed.Remove(player);
         Cooldowns.Remove(player.ProfileId);
     }
+
     internal static void Reset()
     {
         TickPlayers.Clear();
@@ -126,6 +137,7 @@ internal static class EarpieceRuntime
             Resetting = false;
         }
     }
+
     internal static void Maintain(GameWorld? world, RaidPlayerSnapshot snapshot)
     {
         if (PlayerRefresh.ActiveWorld(world) is null || Time.time < NextTick)
@@ -138,6 +150,7 @@ internal static class EarpieceRuntime
             EarpieceMedicalAnimation.Maintain();
             return;
         }
+
         try
         {
             foreach (var p in States.Keys)
@@ -159,6 +172,7 @@ internal static class EarpieceRuntime
             Stale.Clear();
             StaleCooldowns.Clear();
         }
+
         foreach (var p in TickPlayers.Select(snapshot, GearKind.Earpiece))
         {
             var s = Get(p);
@@ -174,12 +188,14 @@ internal static class EarpieceRuntime
                     s.StatusNoticeUntil = Time.time + 2f;
                     s.StatusNotice = "Triggered · Leg Stamina recovery";
                 }
+
                 if (ActorCapabilities.UsesStamina(p) && restore.Arms > 0f)
                 {
                     ChestRigRuntime.RestoreArms(p, restore.Arms);
                     s.StatusNoticeUntil = Time.time + 2f;
                     s.StatusNotice = "Triggered · Arm Stamina recovery";
                 }
+
                 var held = p.HandsController?.Item;
                 var id = held?.Id ?? "";
                 if (id != s.HeldId)
@@ -188,6 +204,7 @@ internal static class EarpieceRuntime
                     s.PreviousKind = Kind(held);
                     changed = true;
                 }
+
                 if (held is Weapon)
                 {
                     var aim = s.Roll.Earpiece.Aim * s.Effect.Aim;
@@ -203,12 +220,15 @@ internal static class EarpieceRuntime
                     s.LastRate = rate;
                 }
             }
+
             if (changed)
                 PlayerRefresh.Firearm(p, "headset conditions");
         }
+
         EarpieceAudio.Maintain(snapshot);
         EarpieceMedicalAnimation.Maintain();
     }
+
     private static (float Legs, float Arms) TickSignature(State s, Player p)
     {
         switch (s.Key)
@@ -251,23 +271,32 @@ internal static class EarpieceRuntime
     {
         if (Get(p) is not { } s)
             return null;
-        var shot = new Shot { Previous = CurrentShot, Weapon = weapon, Damage = s.Effect.Fire() };
+        var shot = RentScope();
+        shot.Previous = CurrentShot;
+        shot.Weapon = weapon;
+        shot.Damage = s.Effect.Fire();
         CurrentShot = shot;
         return shot;
     }
+
     internal static void End(Shot? shot)
     {
-        if (shot is not null && ReferenceEquals(CurrentShot, shot))
-            CurrentShot = shot.Previous;
+        if (shot is null || !ReferenceEquals(CurrentShot, shot))
+            return;
+        CurrentShot = shot.Previous;
+        shot.Previous = null;
+        shot.Weapon = null!;
+        shot.Damage = 0f;
+        var spare = SpareScopes ??= new Stack<Shot>(4);
+        if (spare.Count < 8)
+            spare.Push(shot);
     }
+
     internal static void Killed(Player victim)
     {
         if (!Deaths.Add(victim.ProfileId))
             return;
-        if (Native.Get(victim, "LastAggressor") is not Player killer ||
-            Get(killer) is not { Key: "EP05-3" or "EP10-2" or "EP06-4" } s ||
-            s.Key == "EP05-3" && !ActorCapabilities.IsHuman(killer) ||
-            !AdvancedMeleeRuntime.Enemy(killer, victim))
+        if (Native.Get(victim, "LastAggressor") is not Player killer || Get(killer) is not { Key: "EP05-3" or "EP10-2" or "EP06-4" } s || s.Key == "EP05-3" && !ActorCapabilities.IsHuman(killer) || !AdvancedMeleeRuntime.Enemy(killer, victim))
             return;
         if (Native.Get(victim, "LastDamageInfo") is not DamageInfoStruct info)
             return;
@@ -275,6 +304,7 @@ internal static class EarpieceRuntime
         if (s.Effect.Killed(firearm, s.Key == "EP05-3" ? Vector3.Distance(killer.Position, victim.Position) : 0f))
             AccelerateGrenade(killer);
     }
+
     private static void AccelerateGrenade(Player p)
     {
         var equipment = p.InventoryController.Inventory.Equipment;
@@ -291,26 +321,26 @@ internal static class EarpieceRuntime
                 if (!ReusableGrenadeRuntime.IsReusable(item) || !seen.Add(item.Id))
                     continue;
                 var definition = RarityResolver.Resolve(item)!.Definition;
-                var seconds = ReusableGrenadeRuntime.Charges.SecondsUntil(item.Id, definition.GrenadeChargesPerRaid,
-                    LegendaryGrenadeSettings.Interval(definition));
-                if (!(seconds > 0d) || chosen is not null &&
-                    (seconds > best || seconds == best && string.CompareOrdinal(item.Id, chosen.Id) >= 0))
+                var seconds = ReusableGrenadeRuntime.Charges.SecondsUntil(item.Id, definition.GrenadeChargesPerRaid, LegendaryGrenadeSettings.Interval(definition));
+                if (!(seconds > 0d) || chosen is not null && (seconds > best || seconds == best && string.CompareOrdinal(item.Id, chosen.Id) >= 0))
                     continue;
                 best = seconds;
                 chosen = item;
                 chosenDefinition = definition;
             }
         }
+
         if (chosen is not null && chosenDefinition is { } d)
             ReusableGrenadeRuntime.Charges.ReduceRecharge(chosen.Id, d.GrenadeChargesPerRaid, 15, LegendaryGrenadeSettings.Interval(d));
     }
+
     internal static void Damaged(Player target, DamageInfoStruct info)
     {
-        if (info.DamageType != EDamageType.Bullet || info.Weapon is not Weapon || info.Player?.iPlayer is not Player attacker ||
-            Get(target) is not { Key: "EP03-3" or "EP04-5" } s || !AdvancedMeleeRuntime.Enemy(target, attacker))
+        if (info.DamageType != EDamageType.Bullet || info.Weapon is not Weapon || info.Player?.iPlayer is not Player attacker || Get(target) is not { Key: "EP03-3" or "EP04-5" } s || !AdvancedMeleeRuntime.Enemy(target, attacker))
             return;
         s.Effect.Damaged(s.Key == "EP04-5" ? ChestRigRuntime.Health(target) : 1f);
     }
+
     internal static float StatRecoil(Weapon weapon) => WeaponStatReadBatch.ResolveStatEarpiece(weapon) is { } s ? Recoil(s) : 1f;
     private static float Recoil(State s) => s.Key switch
     {
@@ -319,11 +349,9 @@ internal static class EarpieceRuntime
         "EP06-5" => EarpieceEffectRules.Recoil(s.Key, s.Effect.Active, false, false, false),
         _ => 1f
     };
-    private static bool HighFidelity(State s) => s.Key == "EP10-1" &&
-        EarpieceEffectRules.HighFidelity(s.Key, s.Player.HandsController?.IsAiming == true, s.Effect.AdsSeconds);
+    private static bool HighFidelity(State s) => s.Key == "EP10-1" && EarpieceEffectRules.HighFidelity(s.Key, s.Player.HandsController?.IsAiming == true, s.Effect.AdsSeconds);
     private static bool HighFidelity(Player? p) => Get(p) is { } s && HighFidelity(s);
-    internal static float StatAccuracy(Weapon weapon) =>
-        WeaponStatReadBatch.ResolveStatEarpiece(weapon) is { } s && HighFidelity(s) ? .75f : 1f;
+    internal static float StatAccuracy(Weapon weapon) => WeaponStatReadBatch.ResolveStatEarpiece(weapon) is { } s && HighFidelity(s) ? .75f : 1f;
     internal static float Velocity(Player? p) => HighFidelity(p) ? 1.2f : 1f;
     internal static float FireRate(Player? p) => Get(p)?.Effect.FireRate ?? 1f;
     internal static float Aim(Player? p) => Get(p) is { } s ? s.Roll.Earpiece.Aim * s.Effect.Aim : 1f;
@@ -338,6 +366,7 @@ internal static class EarpieceRuntime
             _ => 1f
         } : 1f;
     }
+
     internal static bool Night()
     {
         var clock = Singleton<GameWorld>.Instance?.GameDateTime;
@@ -345,6 +374,7 @@ internal static class EarpieceRuntime
             return false;
         return time.Hour >= 20 || time.Hour < 6;
     }
+
     internal static float Value(Player p, string kind, bool observed = false)
     {
         if (!ActorCapabilities.UsesStamina(p))
@@ -360,6 +390,7 @@ internal static class EarpieceRuntime
             _ => 1f
         };
     }
+
     internal static float Movement(Player p)
     {
         var s = Get(p);
@@ -370,15 +401,16 @@ internal static class EarpieceRuntime
             return .8f;
         if (key is not ("EP04-5" or "EP05-4" or "EP07-1" or "EP07-5"))
             return 1f;
-        return EarpieceEffectRules.Movement(key, s.Effect.Active, p.MovementContext.IsSprintEnabled,
-            key == "EP05-4" && p.HandsController is Player.BaseKnifeController);
+        return EarpieceEffectRules.Movement(key, s.Effect.Active, p.MovementContext.IsSprintEnabled, key == "EP05-4" && p.HandsController is Player.BaseKnifeController);
     }
+
     internal static float MeleeSpeed(Player? p) => Is(p, "EP05-4") ? 1.25f : 1f;
     internal static float MedicalSpeed(Player p, Item? item = null)
     {
         item ??= (p.HandsController as Player.MedsController)?.Item;
         return item is not null && Native.Component<MedKitComponent>(item) is not null && Is(p, "EP04-4") && !Moving(p) && Get(p)!.Effect.StillSeconds >= 3f ? 1.5f : 1f;
     }
+
     internal static bool UsingMedicine(Player p) => p.HandsController is Player.MedsController meds && Native.Component<MedKitComponent>(meds.Item) is not null;
     internal static float Incoming(Player p, DamageInfoStruct info) => info.DamageType == EDamageType.Bullet && info.Weapon is Weapon && Is(p, "EP09-5") && UsingMedicine(p) ? .7f : 1f;
     internal static float EmittedStep(Player? p) => ActorCapabilities.IsHuman(p) && Is(p, "EP08-2") && AdvancedMeleeRuntime.Crouched(p) && Moving(p) && !p.MovementContext.IsSprintEnabled ? .6f : 1f;
@@ -399,9 +431,9 @@ internal static class EarpieceRuntime
         var notice = s.StatusNoticeUntil > Time.time;
         var active = s.Effect.Active || shots > 0 || ConditionalStatus(s) || notice;
         if (active || s.Effect.Cooldown > 0)
-            yield return new EffectStatusModel.Status("earpiece:" + s.Key, s.Roll.Definition.ShortName, active,
-                Math.Max(0f, s.Effect.ActiveUntil - Time.time), s.Effect.Cooldown, shots > 0 ? shots + " shots ready" : notice ? s.StatusNotice : "");
+            yield return new EffectStatusModel.Status("earpiece:" + s.Key, s.Roll.Definition.ShortName, active, Math.Max(0f, s.Effect.ActiveUntil - Time.time), s.Effect.Cooldown, shots > 0 ? shots + " shots ready" : notice ? s.StatusNotice : "");
     }
+
     private static bool ConditionalStatus(State s)
     {
         var p = s.Player;
@@ -424,4 +456,8 @@ internal static class EarpieceRuntime
             _ => false
         };
     }
+
+    [ThreadStatic]
+    private static Stack<Shot>? SpareScopes;
+    private static Shot RentScope() => SpareScopes is { Count: > 0 } spare ? spare.Pop() : new Shot();
 }

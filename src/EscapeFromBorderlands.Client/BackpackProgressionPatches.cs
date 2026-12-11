@@ -41,6 +41,7 @@ internal static class BackpackSearchCompletionPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(PlayerSearchControllerClass).BaseType, "method_2");
     private static void Postfix(object __instance, SearchableItemItemClass item)
+
     {
         var p = BackpackRuntime.Actor(Native.Get(__instance, "PlayerInventoryController_0"));
         if (p is not null)

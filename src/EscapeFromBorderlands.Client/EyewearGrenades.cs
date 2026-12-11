@@ -98,6 +98,7 @@ internal static partial class Eyewear
         {
             state.CombatThrows++;
             if (state.CombatThrows % 2 == 0 && state.Ready)
+
             {
                 GrenadeEffects[grenade.WeaponSource.Id] = new GrenadeEffect { Repeat = true };
                 state.Cool(90);

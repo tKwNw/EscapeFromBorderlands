@@ -127,6 +127,7 @@ internal static class LegendaryGrenadeInspectStatsPatch
 {
     private static readonly FieldInfo ItemField = AccessTools.Field(typeof(ItemSpecificationPanel), "item_0");
     private static void Prefix(ItemSpecificationPanel __instance)
+
     {
         if (ItemField.GetValue(__instance) is ThrowWeapItemClass item)
             LegendaryGrenadeStats.Bind(item);
@@ -137,6 +138,7 @@ internal static class LegendaryGrenadeInspectStatsPatch
 internal static class LegendaryGrenadeCompareStatsPatch
 {
     private static void Prefix(Item compareItem)
+
     {
         if (compareItem is ThrowWeapItemClass item)
             LegendaryGrenadeStats.Bind(item);

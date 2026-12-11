@@ -57,6 +57,7 @@ internal static class LegendaryQuestItems
         foreach (var code in instructions)
         {
             if (Equals(code.operand, contains))
+
             {
                 code.opcode = OpCodes.Call;
                 code.operand = AccessTools.Method(typeof(LegendaryQuestItems), nameof(Contains));

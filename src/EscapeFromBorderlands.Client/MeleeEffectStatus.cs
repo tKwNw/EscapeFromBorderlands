@@ -27,6 +27,7 @@ internal static partial class AdvancedMeleeRuntime
             active = e.Ability == "draw_charge" ? s.FirstAttack : s.Charged;
             detail = e.Ability is "combo" or "sprint_charge" ? "Next stab ready" : "Next attack ready";
             if (!active && e.Ability == "sprint_charge" && s.SprintSince >= 0f)
+
             {
                 delay = Math.Max(0f, e.ChargeSeconds - (Time.time - s.SprintSince));
                 detail = "Charging";
@@ -36,6 +37,7 @@ internal static partial class AdvancedMeleeRuntime
         {
             active = s.StationaryRecoveryActive;
             if (!active && player.InputDirection.sqrMagnitude < .0001f)
+
             {
                 delay = Math.Max(0f, e.StationarySeconds - (Time.time - s.StationarySince));
                 detail = "Charging";
@@ -88,7 +90,7 @@ internal static partial class AdvancedMeleeRuntime
             active = player.InputDirection.sqrMagnitude > .0001f;
         // Target-specific and instantaneous effects are described as armed
         // effects rather than claiming an unconditional damage/stat buff.
-        else if (e.BleedingTargetDamageMultiplier != 1f || e.BleedingHitLegStaminaFraction > 0f || e.RearDamageMultiplier != 1f ||
+        else if (e.BleedingTargetDamageMultiplier != 1f || e.BleedingHitLegStaminaFraction > 0f || e.BleedingHitArmStaminaFraction > 0f || e.RearDamageMultiplier != 1f ||
             e.HeavyBleedOnStab || e.FirstPartStabDamageMultiplier != 1f || e.LongStabDamageMultiplier != 1f ||
             e.HealOnFleshHit > 0f || e.ChestSlashStomachDamage > 0f || e.FractureOnLegHit || e.HeadSlashDamageMultiplier != 1f ||
             e.KillPainkillerSeconds > 0f || e.HealOnKill > 0f || e.KillLegStaminaFraction > 0f || e.KillStopsBleeding)
@@ -102,7 +104,7 @@ internal static partial class AdvancedMeleeRuntime
         e.DamagePerFleshHit <= 0f && e.AttackInterval <= 0 && !e.UnlocksDoorOncePerRaid && e.ExtraJumpHeightMultiplier <= 0f &&
         e.SlashSpeedPerAttack <= 0f && e.NearbyEnemyRadius <= 0f && e.ChainPenetrationPerHit <= 0f && e.MarkedAttackerDamageMultiplier >= 1f &&
         e.CrouchMovementMultiplier == 1f && e.CrouchExplosionMultiplier == 1f && e.MovingDamageMultiplier == 1f &&
-        e.BleedingTargetDamageMultiplier == 1f && e.BleedingHitLegStaminaFraction <= 0f && e.RearDamageMultiplier == 1f &&
+        e.BleedingTargetDamageMultiplier == 1f && e.BleedingHitLegStaminaFraction <= 0f && e.BleedingHitArmStaminaFraction <= 0f && e.RearDamageMultiplier == 1f &&
         !e.HeavyBleedOnStab && e.FirstPartStabDamageMultiplier == 1f && e.LongStabDamageMultiplier == 1f &&
         e.HealOnFleshHit <= 0f && e.ChestSlashStomachDamage <= 0f && !e.FractureOnLegHit && e.HeadSlashDamageMultiplier == 1f &&
         e.KillPainkillerSeconds <= 0f && e.HealOnKill <= 0f && e.KillLegStaminaFraction <= 0f && e.KillArmStaminaFraction <= 0f && !e.KillStopsBleeding && !e.KillClearsTremor && e.TargetLowHealthFraction <= 0f;

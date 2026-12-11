@@ -23,10 +23,15 @@ internal static class ChestRigBreachPatch
         ChestRigCombat.QueueDoor(__instance, user, (Door)interactive, ((Door)interactive).DoorState, true);
     }
 }
+
 [HarmonyPatch]
 internal static class ChestRigDoorPatch
 {
-    private static IEnumerable<MethodBase> TargetMethods() => new[] { AccessTools.Method(typeof(BreachDoorStateClass), nameof(BreachDoorStateClass.ExecuteDoorInteraction)), AccessTools.Method(typeof(DoorInteractionStateClass), nameof(DoorInteractionStateClass.ExecuteDoorInteraction)) };
+    private static IEnumerable<MethodBase> TargetMethods() => new[]
+    {
+        AccessTools.Method(typeof(BreachDoorStateClass), nameof(BreachDoorStateClass.ExecuteDoorInteraction)),
+        AccessTools.Method(typeof(DoorInteractionStateClass), nameof(DoorInteractionStateClass.ExecuteDoorInteraction))
+    };
     private static void Prefix(WorldInteractiveObject __0, out EDoorState? __state) => __state = (__0 as Door)?.DoorState;
     private static void Postfix(object __instance, WorldInteractiveObject __0, InteractionResult interactionResult, Player user, EDoorState? __state)
     {
@@ -35,12 +40,18 @@ internal static class ChestRigDoorPatch
         ChestRigCombat.QueueDoor(__instance, user, door, __state.Value);
     }
 }
+
 [HarmonyPatch]
 internal static class ChestRigInteractionEndPatch
 {
-    private static IEnumerable<MethodBase> TargetMethods() => new[] { AccessTools.Method(typeof(BreachDoorStateClass), nameof(BreachDoorStateClass.Exit)), AccessTools.Method(typeof(DoorInteractionStateClass), nameof(DoorInteractionStateClass.Exit)) };
+    private static IEnumerable<MethodBase> TargetMethods() => new[]
+    {
+        AccessTools.Method(typeof(BreachDoorStateClass), nameof(BreachDoorStateClass.Exit)),
+        AccessTools.Method(typeof(DoorInteractionStateClass), nameof(DoorInteractionStateClass.Exit))
+    };
     private static void Postfix(object __instance) => ChestRigCombat.DoorCompleted(__instance);
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.UpdateSpeedLimitByHealth))]
 internal static class ChestRigLegMovementPatch
 {
@@ -55,6 +66,7 @@ internal static class ChestRigLegMovementPatch
             __instance.RemoveStateSpeedLimit(Player.ESpeedLimit.HealthCondition);
     }
 }
+
 [HarmonyPatch(typeof(MovementContext), "get_CanSprint")]
 internal static class ChestRigLegSprintPatch
 {
@@ -68,8 +80,10 @@ internal static class ChestRigLegSprintPatch
         if (eligible && !__instance.PhysicalConditionIs(EPhysicalCondition.SprintDisabled) && !__instance.PhysicalConditionIs(EPhysicalCondition.UsingMeds) && !__instance.PhysicalConditionIs(EPhysicalCondition.HealingLegs))
             __result = true;
     }
+
     internal static bool Fractured(Player p) => p.HealthController.IsBodyPartBroken(EBodyPart.LeftLeg) || p.HealthController.IsBodyPartBroken(EBodyPart.RightLeg);
 }
+
 [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.PhysicalConditionIs))]
 internal static class ChestRigArmHandlingPatch
 {
@@ -82,6 +96,7 @@ internal static class ChestRigArmHandlingPatch
             __result = false;
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.UpdateArmsCondition))]
 internal static class ChestRigArmsRefreshPatch
 {
@@ -95,6 +110,7 @@ internal static class ChestRigArmsRefreshPatch
             __instance.MovementContext.SetPhysicalCondition(EPhysicalCondition.RightArmDamaged, false);
     }
 }
+
 [HarmonyPatch(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.UpdateWeaponVariables))]
 internal static class ChestRigAimingSpeedPatch
 {
@@ -110,10 +126,12 @@ internal static class ChestRigAimingSpeedPatch
             blend.Speed = __instance.SwayFalloff / speed;
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.GetRotationMultiplier))]
 internal static class ChestRigTurningPatch
 {
-    private static void Postfix(Player __instance, ref float __result)
+    private static void Postfix(Player __instance, ref float __result) => Apply(__instance, ref __result);
+    internal static void Apply(Player __instance, ref float __result)
     {
         var s = ChestRigRuntime.Get(__instance);
         if (s?.Roll.ChestRig.RemoveTurningPenalty != true || __instance.HandsController?.IsAiming == true)
@@ -124,6 +142,7 @@ internal static class ChestRigTurningPatch
             __result *= (1f + combined - own) / (1f + combined);
     }
 }
+
 [HarmonyPatch(typeof(Player.FirearmController), nameof(Player.FirearmController.SetAnimatorAndProceduralValues))]
 internal static class ChestRigSwapAnimatorPatch
 {
@@ -138,6 +157,7 @@ internal static class ChestRigSwapAnimatorPatch
                 __instance.BuffInfo.SwapSpeed *= ChestRigNative.Swap(s, __instance.Item);
         }
     }
+
     private static Exception? Finalizer(Player.FirearmController __instance, float __state, Exception? __exception)
     {
         if (__instance.BuffInfo is not null)
@@ -145,6 +165,7 @@ internal static class ChestRigSwapAnimatorPatch
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(Player.FirearmController.DefaultWeaponOperationClass), nameof(Player.FirearmController.DefaultWeaponOperationClass.Start))]
 internal static class ChestRigBoltCyclePatch
 {
@@ -163,6 +184,7 @@ internal static class ChestRigBoltCyclePatch
         if (s is not null)
             s.CycleCharge = 1f;
     }
+
     internal static void End(Player.FirearmController.GenericFireOperationClass operation)
     {
         if (Speeds.TryGetValue(operation, out var speed))
@@ -172,6 +194,7 @@ internal static class ChestRigBoltCyclePatch
         }
     }
 }
+
 [HarmonyPatch(typeof(Player.FirearmController.GenericFireOperationClass), nameof(Player.FirearmController.GenericFireOperationClass.OnIdleStartEvent))]
 internal static class ChestRigBoltCycleEndPatch
 {

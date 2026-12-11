@@ -207,6 +207,7 @@ internal static class LegendaryExplosionFx
             emitter.Emit(position, velocity * scale);
     }
     internal static void EmitBasic(BasicParticleSystemMediator mediator, Vector3 position, Quaternion rotation)
+
     {
         if (Mediator(mediator, position, rotation))
             mediator.Emit(position, rotation);
@@ -286,6 +287,7 @@ internal static class LegendaryExplosionFx
                         continue;
                     }
                     if (v.Active && (now >= v.Until || Native.Call(v.Particle, "IsAlive", true) is false))
+
                     {
                         Native.Call(v.Particle, "Stop", true);
                         Native.Call(v.Particle, "Clear", true);
@@ -314,11 +316,13 @@ internal static class LegendaryExplosionFx
         }
     }
     private static void Trace(string key, string message)
+
     {
         if (Reports.Add(key))
             Plugin.LogSource.LogInfo(message);
     }
     private static void Report(Exception e)
+
     {
         if (!Reported)
         {

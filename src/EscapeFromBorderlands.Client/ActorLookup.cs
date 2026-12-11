@@ -38,6 +38,7 @@ internal static class ActorLookup
         }
         foreach (var candidate in world.RegisteredPlayers)
             if (candidate is Player player && Matches(player, key, member) && PlayerRefresh.CanObserve(player))
+
             {
                 Owners.Add(key, player);
                 return player;

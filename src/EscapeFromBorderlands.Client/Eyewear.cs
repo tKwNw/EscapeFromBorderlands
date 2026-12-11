@@ -45,6 +45,7 @@ internal static partial class Eyewear
         internal bool InWindow => Time.time < Window;
         internal void Cool(float seconds) => Cooldown = Math.Max(Cooldown, Time.time + seconds);
         internal void Buff(float seconds, float cooldown = 0)
+
         {
             Until = Time.time + seconds;
             if (cooldown > 0)
@@ -226,6 +227,7 @@ internal static partial class Eyewear
         }
     }
     internal static void PrepareShot(State s)
+
     {
         if (s.Human && NeedsSampling(s))
             Sample(s, Time.time, false);
@@ -310,6 +312,7 @@ internal static partial class Eyewear
             s.PositionKnown = true;
         }
         if (s.Key == "EW020" && s.InWindow && s.Charges > 0 && p.Physical.Stamina.Current < p.Physical.Stamina.TotalCapacity * .25f)
+
         {
             s.Charges = 0;
             s.Window = 0;
@@ -342,6 +345,7 @@ internal static partial class Eyewear
     }
     private static void Changed(State s) => PlayerRefresh.Firearm(s.Player, "eyewear state");
     private static void Notice(State s, string detail)
+
     {
         if (s.Human)
             EffectStatusModel.Notify(s.Player.ProfileId, s.Key, s.Roll.Definition.ShortName, Time.time, detail);

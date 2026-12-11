@@ -100,6 +100,8 @@ internal sealed class AirdropLegendaryRolls
                 var (selected, id) = variants.Pick(Math.Clamp(randomUnit(), 0d, 1d));
                 if (selected.IsHeadwear)
                     HeadwearTemplates.Convert(root, id, group);
+                else if (selected.IsBodyArmor)
+                    BodyArmorTemplates.ConvertItem(root, id, group);
                 else
                     root.Template = id;
                 converted++;
@@ -127,6 +129,7 @@ internal static class AirdropLegendarySpawning
 
     internal static void Configure(IEnumerable<VariantDefinition> definitions, IEnumerable<LegacyAliasDefinition> aliases,
         RarityConfiguration config, IReadOnlySet<string>? excludedSources = null)
+
     {
         Rolls = new AirdropLegendaryRolls(definitions, aliases, excludedSources);
         Config = config;

@@ -52,6 +52,7 @@ internal sealed class GrenadeChargeLedger
         e.NextCharge = e.Spent == 0 ? 0 : e.NextCharge + restored * e.Interval;
     }
     internal int Remaining(string itemId, int capacity, double interval = 180)
+
     {
         lock (Sync)
         {
@@ -60,6 +61,7 @@ internal sealed class GrenadeChargeLedger
         }
     }
     internal double SecondsUntil(string itemId, int capacity, double interval = 180)
+
     {
         lock (Sync)
         {

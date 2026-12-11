@@ -23,6 +23,7 @@ internal sealed class EarpieceEffects
     internal float ActiveUntil, WalkDistance;
     internal int Charges;
     internal EarpieceEffects(string key, Func<float> clock, IDictionary<string, float> cooldowns)
+
     {
         Key = key;
         Clock = clock;
@@ -37,6 +38,7 @@ internal sealed class EarpieceEffects
     internal bool Ready => !Cooldowns.TryGetValue(Key, out var until) || Clock() >= until;
     internal float Cooldown => Cooldowns.TryGetValue(Key, out var until) ? Math.Max(0f, until - Clock()) : 0f;
     private void Arm(float seconds, float cooldown = 0f)
+
     {
         ActiveUntil = Clock() + seconds;
         if (cooldown > 0f)
@@ -77,6 +79,7 @@ internal sealed class EarpieceEffects
             }
         }
         if (Key == "EP03-2" && PreviousArms > 0f && arms <= 0f && Ready)
+
         {
             hands = .5f;
             Cooldowns[Key] = now + 45f;
@@ -112,6 +115,7 @@ internal sealed class EarpieceEffects
         if (Key == "EP10-2" && firearm)
             Arm(5f);
         if (Key == "EP06-4" && firearm && Ready)
+
         {
             Cooldowns[Key] = Clock() + 10f;
             return true;
@@ -119,21 +123,25 @@ internal sealed class EarpieceEffects
         return false;
     }
     internal void Switched(bool fromMelee, bool toFirearm)
+
     {
         if (Key == "EP06-2" && fromMelee && toFirearm && Ready)
             Arm(4f, 20f);
     }
     internal void MalfunctionCleared()
+
     {
         if (Key == "EP06-5" && Ready)
             Arm(10f, 30f);
     }
     internal void Breached()
+
     {
         if (Key == "EP07-1" && Ready)
             Arm(10f, 20f);
     }
     internal void Ate()
+
     {
         if (Key == "EP07-5" && Ready)
             Arm(20f, 45f);

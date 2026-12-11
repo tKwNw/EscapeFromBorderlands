@@ -55,6 +55,7 @@ internal static class BackpackGridLayout
                 if (groups[j].Items[0] >= count || groups[i].Right <= groups[j].Left + .5f || groups[j].Right <= groups[i].Left + .5f)
                     continue;
                 foreach (var index in groups[j].Items)
+
                 {
                     groups[i].Items.Add(index);
                     groups[i].Include(original[index], widths[index], heights[index]);
@@ -109,6 +110,7 @@ internal static class BackpackGridLayout
                 // Start neighbouring columns first; after reaching the limit,
                 // append a fitting group to the shortest existing column.
                 if (x + width <= limit + .001f)
+
                 {
                     column = new Column { X = x, Width = width };
                     columns.Add(column);
@@ -167,6 +169,7 @@ internal static class BackpackGridLayout
         internal readonly List<int> Items = new();
         internal float Left = float.MaxValue, Top = float.MaxValue, Right, Bottom;
         internal void Include(Placement position, float width, float height)
+
         {
             Left = Math.Min(Left, position.X);
             Top = Math.Min(Top, position.Y);
@@ -260,6 +263,7 @@ internal static class BackpackGridLayout
         }
         float right = 0f, bottom = 0f;
         for (var i = 0; i < original.Length; i++)
+
         {
             right = Math.Max(right, output[i].X + widths[i]);
             bottom = Math.Max(bottom, output[i].Y + heights[i]);
@@ -267,6 +271,7 @@ internal static class BackpackGridLayout
         if (sidecar)
         {
             for (var i = original.Length; i < widths.Length; i++)
+
             {
                 output[i] = new Placement(right + gap, 0f);
                 right += gap + widths[i];

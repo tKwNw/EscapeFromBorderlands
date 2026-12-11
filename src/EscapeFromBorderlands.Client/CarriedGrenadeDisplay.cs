@@ -52,6 +52,7 @@ internal static class CarriedGrenadeDisplay
     }
 
     internal static void Reset()
+
     {
         Entries.Clear();
         Seen.Clear();

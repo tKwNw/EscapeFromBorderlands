@@ -155,6 +155,7 @@ internal static class AdvancedLegendaryActions
     }
 
     public static void DeploySmokeAt(Player player, Vector3 position, float durationSeconds, string statusName = "", string statusKey = "", bool instant = false)
+
     {
         DeploySmokeAt(player.ProfileId, position, durationSeconds, statusName, statusKey, instant);
     }

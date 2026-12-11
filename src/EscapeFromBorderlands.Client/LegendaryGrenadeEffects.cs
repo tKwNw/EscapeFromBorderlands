@@ -203,6 +203,7 @@ internal static class LegendaryGrenadeEffects
         if (GrenadeEffectRules.ImpactFlash(roll.Definition.RuntimeKey))
             template.MinTimeToContactExplode = .3f;
         if (GrenadeEffectRules.FlashPulseCount(roll.Definition.RuntimeKey) > 1)
+
         {
             template.Strength = 0f;
             template.FragmentsCount = 0;
@@ -288,6 +289,7 @@ internal static class LegendaryGrenadeEffects
     internal static IExplosiveItem Explosion(IExplosiveItem source, Item item) => Try(item, out var p) && !p.SmokeChild
         ? new LegendaryGrenadeExplosive(source, p) : source;
     internal static void Fragment(Shot shot, Item weapon)
+
     {
         if (Try(weapon, out var p))
             shot.Damage *= p.Roll.GrenadeFragmentDamageMultiplier;
@@ -382,6 +384,7 @@ internal static class LegendaryGrenadeEffects
             while (Assets?.IsCompleted == false && Time.time < deadline && generation == Generation)
                 yield return null;
             if (Assets?.IsFaulted == true || Assets?.IsCanceled == true || Assets?.IsCompleted == false)
+
             {
                 Plugin.LogSource.LogError("M.I.R.V. F-1 assets unavailable; child grenades could not spawn.");
                 yield break;
@@ -658,6 +661,7 @@ internal static class LegendaryGrenadeEffects
         RarityResolver.ShotRoll? roll = null;
         var projectileId = "";
         if (grenade != null && Try(grenade.WeaponSource, out var p))
+
         {
             projectileId = grenade.WeaponSource.Id;
             if (!p.SmokeChild)
@@ -707,6 +711,7 @@ internal static class LegendaryGrenadeEffects
             return;
         Emissions.Remove(emission);
         if (s.ProjectileId.Length > 0 && Payloads.TryGetValue(s.ProjectileId, out var p) && p.Emission == emission)
+
         {
             p.Emission = null;
             p.SmokeEnded = true;

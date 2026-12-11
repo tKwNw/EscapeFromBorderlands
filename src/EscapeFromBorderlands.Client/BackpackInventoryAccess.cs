@@ -16,6 +16,7 @@ internal static class BackpackInventoryAccess
         var bag = inventory.Inventory?.Equipment?.GetSlot(EquipmentSlot.Backpack)?.ContainedItem;
         return bag is not null && RarityResolver.TryGetDefinition(bag, out var definition) ? definition.BackpackEffect?.Key : null;
     }
+
     internal static void Grenades(InventoryController inventory, IList<ThrowWeapItemClass> destination, Predicate<ThrowWeapItemClass>? predicate)
     {
         // This adapter is called only inside the native grenade-key handler,
@@ -29,6 +30,7 @@ internal static class BackpackInventoryAccess
             Add(inventory, destination, predicate);
         ReusableGrenadeRuntime.Select(inventory, destination);
     }
+
     internal static void Magazines(InventoryController inventory, IList<MagazineItemClass> destination, Predicate<MagazineItemClass>? predicate)
     {
         inventory.GetReachableItemsOfTypeNonAlloc(destination, predicate);
@@ -36,24 +38,43 @@ internal static class BackpackInventoryAccess
             return;
         Add(inventory, destination, predicate);
     }
-    private static void Add<T>(InventoryController inventory, IList<T> destination, Predicate<T>? predicate) where T : Item
+
+    private static void Add<T>(InventoryController inventory, IList<T> destination, Predicate<T>? predicate)
+        where T : Item
     {
         var bag = inventory.Inventory.Equipment.GetSlot(EquipmentSlot.Backpack).ContainedItem;
         if (bag is null)
             return;
-        foreach (var item in bag.GetAllItems().OfType<T>())
-            if ((predicate is null || predicate(item)) && !destination.Any(existing => existing.Id == item.Id))
+        foreach (var entry in bag.GetAllItems())
+        {
+            if (entry is not T item || predicate is not null && !predicate(item))
+                continue;
+            // Keep reads after the foreign predicate. It may mutate IDs or the
+            // destination; a persistent/set snapshot would change that contract.
+            var found = false;
+            foreach (var existing in destination)
+                if (existing.Id == item.Id)
+                {
+                    found = true;
+                    break;
+                }
+
+            if (!found)
                 destination.Add(item);
+        }
     }
+
     internal static float MagazineTime(InventoryController inventory, float seconds) => WornKey(inventory) == "BP38-2" ? seconds * .5f : seconds;
 }
 
 [HarmonyPatch]
 internal static class BackpackConcreteInventorySearchPatch
 {
-    private static IEnumerable<MethodBase> TargetMethods() => new[] {
+    private static IEnumerable<MethodBase> TargetMethods() => new[]
+    {
         AccessTools.Method(typeof(Class1725), "vmethod_1"),
-        AccessTools.Method(typeof(Class1730), "method_17") };
+        AccessTools.Method(typeof(Class1730), "method_17")
+    };
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
     {
         var replacements = 0;
@@ -70,8 +91,10 @@ internal static class BackpackConcreteInventorySearchPatch
                     replacements++;
                 }
             }
+
             yield return instruction;
         }
+
         if (replacements != 1)
             throw new InvalidOperationException($"Expected one typed inventory search in {original.DeclaringType?.Name}.{original.Name}, found {replacements}.");
     }

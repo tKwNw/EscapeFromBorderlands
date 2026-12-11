@@ -23,6 +23,7 @@ internal static class EyewearAmmo
         EyewearAmmoIdentity.Reset();
     }
     internal static void RememberFault(AmmoItemClass ammo)
+
     {
         RetainedFaults.Remove(ammo);
         RetainedFaults.Add(ammo, FaultMarker);
@@ -64,12 +65,14 @@ internal static class EyewearAmmo
     }
 
     internal static void RemoveFiredRound(Slot slot, bool simulate, Player.FirearmController.GClass2013 operation)
+
     {
         if (!Enabled(operation))
             slot.RemoveItem(simulate);
     }
 
     internal static void MarkFiredRound(AmmoItemClass ammo, bool used, Player.FirearmController.GClass2013 operation)
+
     {
         if (!Enabled(operation))
             ammo.IsUsed = used;

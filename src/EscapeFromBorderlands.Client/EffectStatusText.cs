@@ -12,6 +12,7 @@ internal static class EffectStatusText
     {
         internal readonly UnityEngine.Object Font, BaseMaterial, SharedMaterial;
         internal Assets(UnityEngine.Object font, UnityEngine.Object baseMaterial, UnityEngine.Object sharedMaterial)
+
         {
             Font = font;
             BaseMaterial = baseMaterial;
@@ -63,11 +64,13 @@ internal static class EffectStatusText
             {
                 var rebound = false;
                 if (!ReferenceEquals(Native.Get(Label, "font"), assets.Font))
+
                 {
                     Native.Set(Label, "font", assets.Font);
                     rebound = true;
                 }
                 if (!ReferenceEquals(Native.Get(Label, "fontSharedMaterial"), assets.SharedMaterial))
+
                 {
                     Native.Set(Label, "fontSharedMaterial", assets.SharedMaterial);
                     rebound = true;

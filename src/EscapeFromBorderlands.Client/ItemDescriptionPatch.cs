@@ -75,7 +75,7 @@ internal static class ItemDescriptionPresentation
         OpenLabels.RemoveAll(reference => !reference.TryGetTarget(out var target) || (UnityEngine.Object)(object)target == null);
         foreach (var reference in OpenLabels)
             if (reference.TryGetTarget(out var labels) && (UnityEngine.Object)(object)labels != null && Items.TryGetValue(labels, out var binding) && binding.Examined &&
-                RarityResolver.TryGetDefinition(binding.Item, out var definition) && definition.IsHeadwear)
+                RarityResolver.TryGetDefinition(binding.Item, out var definition) && (definition.IsHeadwear || definition.IsBodyArmor))
                 try
                 {
                     SetDescription.Invoke(labels, new object[] { binding.BaseText });
@@ -114,7 +114,7 @@ internal static class ItemDescriptionPresentation
         if (description == block || description.StartsWith(block + "\n\n", StringComparison.Ordinal))
             return description;
         // Replace the server's signature fallback with this instance's full roll.
-        if (roll.Definition.IsHeadwear || roll.Definition.IsEyewear || roll.Definition.IsEarpiece || roll.Definition.BackpackEffect is not null || roll.Definition.ChestRigEffect is not null || roll.Definition.GrenadeChargesPerRaid > 0)
+        if (roll.Definition.IsBodyArmor || roll.Definition.IsHeadwear || roll.Definition.IsEyewear || roll.Definition.IsEarpiece || roll.Definition.BackpackEffect is not null || roll.Definition.ChestRigEffect is not null || roll.Definition.GrenadeChargesPerRaid > 0)
         {
             var signature = roll.Definition.EffectText;
             foreach (var prefix in new[] { signature, "<color=#66D9EF>" + signature + "</color>" })
@@ -147,6 +147,7 @@ internal static class ItemDescriptionPatch
                 return;
             // A reused window can preserve text only for the same bound item.
             if (ItemField?.GetValue(__instance) is not Item item || !RarityResolver.TryGetDefinition(item, out _))
+
             {
                 ItemDescriptionPresentation.Unbind(labels);
                 return;

@@ -12,6 +12,7 @@ internal sealed class SmokeParticleScale
     private readonly Component Particle;
     private readonly object OriginalMode;
     private SmokeParticleScale(Component particle, object originalMode)
+
     {
         Particle = particle;
         OriginalMode = originalMode;

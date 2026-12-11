@@ -34,6 +34,7 @@ internal static class LegendaryMovementFactors
         trace.Phase(5);
         var hat = Headwear.Get(player);
         factor *= hat is not null && HeadwearWork.Movement(hat.Key) ? Headwear.Factor(hat, HatStat.Move) : 1f;
+        factor *= BodyArmor.Factor(player, HatStat.Move) * BodyArmor.Slow(player);
         trace.Phase(6);
         return factor;
     }

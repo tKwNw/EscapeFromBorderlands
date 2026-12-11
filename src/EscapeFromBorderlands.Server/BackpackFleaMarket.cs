@@ -39,11 +39,11 @@ internal sealed class BackpackFleaRolls
     // Only the mystery identity generates NPC stock. Known player-owned copies
     // can still be listed normally; this does not change their flea flags.
     internal bool AllowGeneratedOffer(string templateId) =>
-        !HeadwearTemplates.IsSection(templateId) && (!_variants.TryGetValue(templateId, out var variant) ||
+        !HeadwearTemplates.IsSection(templateId) && !BodyArmorTemplates.IsSection(templateId) && (!_variants.TryGetValue(templateId, out var variant) ||
         _tradingEnabled && variant.IsMysteryFleaOffer &&
             (_revealedTemplates.ContainsKey(templateId) || _layouts.ContainsKey(variant.StorageFamilyId)));
     internal bool AllowGeneratedOffer(MongoId templateId) =>
-        !HeadwearTemplates.IsSection(templateId.ToString()) && (!_legendaryIds.Contains(templateId) || _offerIds.Contains(templateId));
+        !HeadwearTemplates.IsSection(templateId.ToString()) && !BodyArmorTemplates.IsSection(templateId.ToString()) && (!_legendaryIds.Contains(templateId) || _offerIds.Contains(templateId));
 
     internal string PurchasedTemplate(string templateId, Func<double> randomUnit)
     {

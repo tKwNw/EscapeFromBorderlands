@@ -265,6 +265,8 @@ internal static class EffectStatusHud
                 statuses.AddRange(Headwear.Status(player));
             if (visibility.Eyewear && Eyewear.Get(player) is not null)
                 statuses.AddRange(Eyewear.Status(player));
+            if (visibility.BodyArmor)
+                statuses.AddRange(BodyArmor.Status(player));
             trace.Phase("HUD headset status");
             EffectStatusModel.CopyVisible(statuses, Visible, StatusIndex);
             statuses = Visible;
@@ -356,6 +358,7 @@ internal static class EffectStatusHud
                 }
                 var color = status.Active ? new Color(.4f, .851f, .937f, 1f) : new Color(.68f, .68f, .68f, 1f);
                 if (row.LastColor != color)
+
                 {
                     row.LastColor = color;
                     Native.Set(row.Icon, "color", color);
@@ -454,6 +457,7 @@ internal static class EffectStatusHud
         if (type is not null && (UnityEngine.Object?)(object?)Panel != null)
             foreach (var text in ((Component)(object)Panel!).GetComponentsInChildren(type, true))
                 if ((Root == null || !text.transform.IsChildOf(Root.transform)) && EffectStatusText.TryAssets(text, out assets))
+
                 {
                     TextTemplate = text;
                     return true;
@@ -568,6 +572,7 @@ internal static class EffectStatusKeepVisiblePatch
 internal static class EffectStatusPreserveVisibilityPatch
 {
     private static void Prefix(CharacterHealthPanel __instance, ref bool autohide)
+
     {
         if (EffectStatusHud.KeepVisible(__instance))
             autohide = false;

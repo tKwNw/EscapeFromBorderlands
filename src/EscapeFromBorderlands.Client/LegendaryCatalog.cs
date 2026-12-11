@@ -53,6 +53,15 @@ internal sealed class LegendaryCatalog
 
 internal sealed class VariantDefinition
 {
+    public bool IsBodyArmor => WeaponClass == "bodyArmor";
+    public bool AllowsZeroRecoil
+    {
+        get; set;
+    }
+    public EscapeFromBorderlands.Shared.BodyArmorDefinition? BodyArmorEffect
+    {
+        get; set;
+    }
     public bool IsEyewear => WeaponClass == "eyewear";
     public bool IsEarpiece
     {

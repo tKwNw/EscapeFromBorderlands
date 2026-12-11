@@ -24,6 +24,7 @@ internal sealed class BackpackWrapCache
         if (original.Length <= MaximumPockets && Shared is not null)
             foreach (var entry in Shared)
                 if (entry is not null && entry.Matches(original, widths, heights, limit, gap, originalCount, sidecar))
+
                 {
                     result = Copy(entry.Result!);
                     break;
@@ -60,6 +61,7 @@ internal sealed class BackpackWrapCache
         if (same)
             for (var i = 0; i < original.Length; i++)
                 if (Original[i].X != original[i].X || Original[i].Y != original[i].Y || Widths[i] != widths[i] || Heights[i] != heights[i])
+
                 {
                     same = false;
                     break;
@@ -70,6 +72,7 @@ internal sealed class BackpackWrapCache
         float limit, float gap, int originalCount, bool sidecar, BackpackGridLayout.Wrapped result)
     {
         if (Original.Length != original.Length)
+
         {
             Original = new BackpackGridLayout.Placement[original.Length];
             Widths = new float[original.Length];

@@ -29,6 +29,7 @@ internal static class EyewearPelletBatchPatch
     private static Exception? Finalizer(Context __state, Exception? __exception)
     {
         if (__state.Scope is { } scope && __state.Generation == Eyewear.Generation)
+
         {
             scope.NativePelletBatch = __state.Previous;
         }

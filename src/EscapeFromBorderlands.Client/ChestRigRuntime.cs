@@ -33,6 +33,7 @@ internal static class ChestRigRuntime
             ReloadGeneration++;
         }
     }
+
     internal sealed class State
     {
         internal Player Player = null!;
@@ -40,6 +41,7 @@ internal static class ChestRigRuntime
         internal RarityResolver.ShotRoll Roll = null!;
         internal BackpackRuntime.Ledger Ledger = null!;
         internal string Key => Roll.Definition.ChestRigEffect!.Key;
+
         internal readonly Dictionary<string, bool> Flashlights = new(StringComparer.Ordinal);
         internal readonly Dictionary<string, WeaponState> Weapons = new(StringComparer.Ordinal);
         internal readonly Dictionary<object, float> Bleeds = new();
@@ -56,14 +58,26 @@ internal static class ChestRigRuntime
         internal bool Active(string key) => Ledger.Active(TimerKey(key));
         internal void Arm(string key, float seconds) => Ledger.Arm(TimerKey(key), seconds);
         internal bool Ready => Ledger.Ready(Key);
+
         internal void Cooldown(float seconds) => Ledger.Cooldown(Key, seconds);
     }
+
     internal struct ShotBonuses
     {
         internal float Damage, Penetration, Recoil, Velocity, Accuracy, FireRate, Hip;
         internal bool DoubleExplosive;
-        internal static ShotBonuses Normal => new() { Damage = 1f, Penetration = 1f, Recoil = 1f, Velocity = 1f, Accuracy = 1f, FireRate = 1f, Hip = 1f };
+        internal static ShotBonuses Normal => new()
+        {
+            Damage = 1f,
+            Penetration = 1f,
+            Recoil = 1f,
+            Velocity = 1f,
+            Accuracy = 1f,
+            FireRate = 1f,
+            Hip = 1f
+        };
     }
+
     internal sealed class ShotScope
     {
         internal State State = null!;
@@ -78,6 +92,7 @@ internal static class ChestRigRuntime
         internal HashSet<(string Weapon, int FireIndex)>? ExtraImpactKeys;
         internal float Created, FinishedAt = -1f;
     }
+
     internal static readonly Dictionary<Player, State> States = new();
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, BackpackRuntime.Ledger> Records = new(StringComparer.Ordinal);
@@ -86,9 +101,22 @@ internal static class ChestRigRuntime
     private static readonly HashSet<ShotScope> Volleys = new();
     private static readonly List<ShotScope> FinishedVolleys = new();
     private static readonly List<Player> StalePlayers = new();
-    private static readonly EquipmentSlot[] WeaponSlots = { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon, EquipmentSlot.Holster };
-    private static readonly EBodyPart[] CountedParts = { EBodyPart.LeftArm, EBodyPart.RightArm, EBodyPart.LeftLeg, EBodyPart.RightLeg, EBodyPart.Stomach };
-    [ThreadStatic] internal static ShotScope? CurrentShot;
+    private static readonly EquipmentSlot[] WeaponSlots =
+    {
+        EquipmentSlot.FirstPrimaryWeapon,
+        EquipmentSlot.SecondPrimaryWeapon,
+        EquipmentSlot.Holster
+    };
+    private static readonly EBodyPart[] CountedParts =
+    {
+        EBodyPart.LeftArm,
+        EBodyPart.RightArm,
+        EBodyPart.LeftLeg,
+        EBodyPart.RightLeg,
+        EBodyPart.Stomach
+    };
+    [ThreadStatic]
+    internal static ShotScope? CurrentShot;
     private static GameWorld? World;
     private static float NextScan;
     private static readonly RaidPlayerWorkset TickPlayers = new(static work => work.Add(States));
@@ -104,6 +132,7 @@ internal static class ChestRigRuntime
                 Forget(p);
             return null;
         }
+
         var rig = EquipmentPresence.Worn(p, GearKind.Rig);
         if (old is not null && (ReferenceEquals(old.Rig, rig) || old.Rig.Id == rig?.Id))
             return old;
@@ -112,21 +141,32 @@ internal static class ChestRigRuntime
             States.Remove(p);
             ChestRigMedical.Unequip(old);
         }
+
         if (rig is null || RarityResolver.Resolve(rig) is not { } roll || roll.Definition.ChestRigEffect is null)
         {
             if (old is not null)
                 Refresh(p);
             return null;
         }
+
         var recordKey = p.ProfileId;
         if (!Records.TryGetValue(recordKey, out var ledger))
             Records[recordKey] = ledger = new BackpackRuntime.Ledger();
-        var s = new State { Player = p, Rig = rig, Roll = roll, Ledger = ledger, Previous = p.Position, LastTick = Time.time };
+        var s = new State
+        {
+            Player = p,
+            Rig = rig,
+            Roll = roll,
+            Ledger = ledger,
+            Previous = p.Position,
+            LastTick = Time.time
+        };
         States[p] = s;
         Names[s.Key] = roll.Definition.ShortName;
         Refresh(p);
         return s;
     }
+
     internal static bool Is(Player? p, string key) => Get(p)?.Key == key;
     private static void Forget(Player p)
     {
@@ -135,6 +175,7 @@ internal static class ChestRigRuntime
         States.Remove(p);
         ChestRigMedical.Unequip(state);
     }
+
     internal static void Reset()
     {
         TickPlayers.Clear();
@@ -157,6 +198,7 @@ internal static class ChestRigRuntime
         SessionCleanup.Run(nameof(ChestRigInventory), ChestRigInventory.Reset);
         SessionCleanup.Run(nameof(ChestRigCombat), ChestRigCombat.Reset);
     }
+
     internal static void Maintain(GameWorld? world, RaidPlayerSnapshot snapshot)
     {
         if (World != world)
@@ -164,6 +206,7 @@ internal static class ChestRigRuntime
             Reset();
             World = world;
         }
+
         if (Volleys.Count > 0)
         {
             var now = Time.time;
@@ -180,6 +223,7 @@ internal static class ChestRigRuntime
                 FinishedVolleys.Clear();
             }
         }
+
         if (world is null || Time.time < NextScan)
             return;
         NextScan = Time.time + .05f;
@@ -199,6 +243,7 @@ internal static class ChestRigRuntime
         {
             StalePlayers.Clear();
         }
+
         foreach (var p in TickPlayers.Select(snapshot, GearKind.Rig, humansOnly: true))
         {
             var s = Get(p);
@@ -223,6 +268,7 @@ internal static class ChestRigRuntime
                     if (s.Reloading)
                         firearm.SetAnimatorAndProceduralValues();
                 }
+
                 if (s.Key == "TR11-2")
                 {
                     var light = HasActiveLight(w);
@@ -231,11 +277,12 @@ internal static class ChestRigRuntime
                         s.Weapon(w).Charges = 3;
                         s.Cooldown(20f);
                     }
+
                     s.Flashlights[w.Id] = light;
                 }
+
                 if (s.Key == "TR30-1" && Primary(p, w))
                     s.LastPrimary = w.Id;
-
                 var factors = Stats(s, w);
                 if (!factors.Equals(s.LastStats))
                 {
@@ -250,13 +297,15 @@ internal static class ChestRigRuntime
             ChestRigInventory.Maintain(s, dt);
         }
     }
+
     private static bool HasActiveLight(Weapon weapon)
     {
         foreach (var item in weapon.GetAllItems())
-            if (Native.Component<LightComponent>(item) is { } lamp && Native.Get(lamp, "IsActive") is true)
+            if (Native.Component<LightComponent>(item) is { } lamp && LightActive(lamp))
                 return true;
         return false;
     }
+
     private static bool Moving(Player p) => p.InputDirection.sqrMagnitude > .0001f;
     private static void TickSignature(State s, Player p, float dt)
     {
@@ -279,6 +328,7 @@ internal static class ChestRigRuntime
                     s.WasVaulting = false;
                     break;
                 }
+
                 var vaulting = p.MovementContext.PlayerAnimatorGetIsVaulting();
                 if (s.WasVaulting && !vaulting)
                 {
@@ -293,14 +343,14 @@ internal static class ChestRigRuntime
                         s.Arm("ergo", 10f);
                     }
                 }
+
                 s.WasVaulting = vaulting;
                 break;
             case "AR01-2":
                 s.StillSeconds = Moving(p) ? 0f : s.StillSeconds + dt;
                 break;
             case "TR08-2":
-                s.StationarySeconds = !Moving(p) && AdvancedMeleeRuntime.Crouched(p) &&
-                    p.HandsController?.IsAiming == true ? s.StationarySeconds + dt : 0f;
+                s.StationarySeconds = !Moving(p) && AdvancedMeleeRuntime.Crouched(p) && p.HandsController?.IsAiming == true ? s.StationarySeconds + dt : 0f;
                 break;
             case "TR29-1":
                 if (p.HandsController?.IsAiming != true)
@@ -317,8 +367,7 @@ internal static class ChestRigRuntime
                 break;
             case "TR29-2":
                 const string spent = "TR29-2:breathSpent";
-                if (p.HandsController?.IsAiming == true &&
-                    p.Physical.HoldingBreath)
+                if (p.HandsController?.IsAiming == true && p.Physical.HoldingBreath)
                     s.BreathSeconds += dt;
                 else
                 {
@@ -326,6 +375,7 @@ internal static class ChestRigRuntime
                     if (!s.BreathArmed)
                         s.Ledger.Checklist.Remove(spent);
                 }
+
                 if (s.BreathSeconds >= 2f && !s.Ledger.Checklist.ContainsKey(spent))
                     s.BreathArmed = true;
                 break;
@@ -342,6 +392,7 @@ internal static class ChestRigRuntime
                     else if (!s.Active("static"))
                         s.Arm("static", float.MaxValue / 4f);
                 }
+
                 break;
             case "TR26-2":
                 if (!ActorCapabilities.UsesStamina(p))
@@ -363,19 +414,22 @@ internal static class ChestRigRuntime
                     s.Arm("stamina", 20f);
                     s.Cooldown(30f);
                 }
+
                 break;
         }
     }
+
     internal static void Refresh(Player p)
     {
         PlayerRefresh.Equipment(p);
     }
+
     internal static bool Primary(Player p, Weapon w)
     {
         var equipment = p.InventoryController.Inventory.Equipment;
-        return equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon).ContainedItem?.Id == w.Id ||
-            equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon).ContainedItem?.Id == w.Id;
+        return equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon).ContainedItem?.Id == w.Id || equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon).ContainedItem?.Id == w.Id;
     }
+
     internal static bool Secondary(Player p, Weapon w) => p.InventoryController.Inventory.Equipment.GetSlot(EquipmentSlot.Holster).ContainedItem?.Id == w.Id;
     internal static bool Pistol(Weapon w) => w.WeapClass == "pistol";
     internal static bool ThreeFirearms(Player p)
@@ -386,6 +440,7 @@ internal static class ChestRigRuntime
                 return false;
         return true;
     }
+
     internal static bool Magnified(Player p) => p.HandsController?.IsAiming == true && Native.Get(Native.Get(p.ProceduralWeaponAnimation, "CurrentScope"), "IsOptic") is true;
     internal static int BlackParts(Player p)
     {
@@ -395,6 +450,7 @@ internal static class ChestRigRuntime
                 count++;
         return count;
     }
+
     internal static bool BlackArms(Player p) => p.ActiveHealthController.IsBodyPartDestroyed(EBodyPart.LeftArm) || p.ActiveHealthController.IsBodyPartDestroyed(EBodyPart.RightArm);
     internal static bool Knight(State s) => s.Key == "AR15-1" && s.Player.InventoryController.Inventory.Equipment.GetSlot(EquipmentSlot.FaceCover).ContainedItem?.StringTemplateId == "62963c18dbc8ab5f0d382d0b";
     internal static float Health(Player p, EBodyPart part = EBodyPart.Common)
@@ -402,6 +458,7 @@ internal static class ChestRigRuntime
         var h = p.ActiveHealthController.GetBodyPartHealth(part, false);
         return h.Maximum > 0 ? h.Current / h.Maximum : 1f;
     }
+
     internal static void RestoreArms(Player p, float fraction)
     {
         if (!ActorCapabilities.UsesStamina(p))
@@ -409,20 +466,17 @@ internal static class ChestRigRuntime
         var st = p.Physical.HandsStamina;
         st.UpdateStamina(Math.Min(st.TotalCapacity, st.Current + st.TotalCapacity * fraction));
     }
+
     internal struct StatFactors : IEquatable<StatFactors>
     {
         internal float Recoil, Ergonomics, Accuracy, FireRate, Aim, Hip, Sway, Penetration, Velocity, FlatErgonomics;
         // ValueType.Equals boxes both structs and may reflect over every field
         // on Mono. Keep float.Equals semantics (including NaN and signed zero).
-        public bool Equals(StatFactors other) => Recoil.Equals(other.Recoil) && Ergonomics.Equals(other.Ergonomics) &&
-            Accuracy.Equals(other.Accuracy) && FireRate.Equals(other.FireRate) && Aim.Equals(other.Aim) &&
-            Hip.Equals(other.Hip) && Sway.Equals(other.Sway) && Penetration.Equals(other.Penetration) &&
-            Velocity.Equals(other.Velocity) && FlatErgonomics.Equals(other.FlatErgonomics);
+        public bool Equals(StatFactors other) => Recoil.Equals(other.Recoil) && Ergonomics.Equals(other.Ergonomics) && Accuracy.Equals(other.Accuracy) && FireRate.Equals(other.FireRate) && Aim.Equals(other.Aim) && Hip.Equals(other.Hip) && Sway.Equals(other.Sway) && Penetration.Equals(other.Penetration) && Velocity.Equals(other.Velocity) && FlatErgonomics.Equals(other.FlatErgonomics);
         public override bool Equals(object? other) => other is StatFactors value && Equals(value);
-        public override int GetHashCode() => Recoil.GetHashCode() ^ Ergonomics.GetHashCode() ^ Accuracy.GetHashCode() ^
-            FireRate.GetHashCode() ^ Aim.GetHashCode() ^ Hip.GetHashCode() ^ Sway.GetHashCode() ^ Penetration.GetHashCode() ^
-            Velocity.GetHashCode() ^ FlatErgonomics.GetHashCode();
+        public override int GetHashCode() => Recoil.GetHashCode() ^ Ergonomics.GetHashCode() ^ Accuracy.GetHashCode() ^ FireRate.GetHashCode() ^ Aim.GetHashCode() ^ Hip.GetHashCode() ^ Sway.GetHashCode() ^ Penetration.GetHashCode() ^ Velocity.GetHashCode() ^ FlatErgonomics.GetHashCode();
     }
+
     internal static StatFactors Stats(State s, Weapon w)
     {
         if (CurrentShot is { } current && current.Weapon == w)
@@ -431,17 +485,27 @@ internal static class ChestRigRuntime
             return cached;
         // Damage-only previews do not contribute to firearm stat getters.
         // Keep the real shot path above intact, including its committed state.
-        var preview = s.Key is "TR21-1" or "TR03-1" or "TR11-2" or "TR24-1" or "TR11-1" or "TR27-2" or
-            "TR31-2" or "TR32-1" or "AR07-2" or "AR10-1" or "AR17-2" or "AR28-2"
-            ? Preview(s, w, null) : ShotBonuses.Normal;
+        var preview = s.Key is "TR21-1" or "TR03-1" or "TR11-2" or "TR24-1" or "TR11-1" or "TR27-2" or "TR31-2" or "TR32-1" or "AR07-2" or "AR10-1" or "AR17-2" or "AR28-2" ? Preview(s, w, null) : ShotBonuses.Normal;
         var stats = ReadStats(s, w, preview);
         WeaponStatReadBatch.RememberRigStats(w, s, stats);
         return stats;
     }
+
     private static StatFactors ReadStats(State s, Weapon w, ShotBonuses shot)
     {
         var p = s.Player;
-        var result = new StatFactors { Recoil = s.Roll.ChestRig.Recoil * shot.Recoil, Ergonomics = s.Roll.ChestRig.Ergonomics, Accuracy = shot.Accuracy, FireRate = shot.FireRate, Aim = s.Roll.ChestRig.Aim, Hip = shot.Hip, Sway = 1f, Penetration = shot.Penetration, Velocity = shot.Velocity };
+        var result = new StatFactors
+        {
+            Recoil = s.Roll.ChestRig.Recoil * shot.Recoil,
+            Ergonomics = s.Roll.ChestRig.Ergonomics,
+            Accuracy = shot.Accuracy,
+            FireRate = shot.FireRate,
+            Aim = s.Roll.ChestRig.Aim,
+            Hip = shot.Hip,
+            Sway = 1f,
+            Penetration = shot.Penetration,
+            Velocity = shot.Velocity
+        };
         switch (s.Key)
         {
             case "TR08-2" when s.StationarySeconds >= 3f:
@@ -479,8 +543,10 @@ internal static class ChestRigRuntime
                 result.Hip *= .5f;
                 break;
         }
+
         return result;
     }
+
     internal static ShotBonuses Preview(State s, Weapon w, Ammo? ammo, int? remainingOverride = null)
     {
         var a = ShotBonuses.Normal;
@@ -565,6 +631,7 @@ internal static class ChestRigRuntime
                         a.Recoil = .7f;
                         break;
                 }
+
                 break;
             case "AR10-1" when ws.Earned:
                 a.Recoil = .6f;
@@ -587,8 +654,10 @@ internal static class ChestRigRuntime
                 a.FireRate = .5f;
                 break;
         }
+
         return a;
     }
+
     private static bool CompareHalf(Weapon weapon, int? remainingOverride, bool above)
     {
         var magazine = weapon.GetCurrentMagazine();
@@ -596,6 +665,7 @@ internal static class ChestRigRuntime
         var capacity = Math.Max(1, (magazine?.MaxCount ?? weapon.GetMaxMagazineCount()) + weapon.Chambers.Length);
         return above ? remaining > capacity * .5f : remaining < capacity * .5f;
     }
+
     internal static ShotScope Begin(Weapon w, Ammo ammo, State s, int? remainingOverride = null)
     {
         var p = s.Player;
@@ -608,7 +678,18 @@ internal static class ChestRigRuntime
         // pre-shot ammunition window before previewing last-round conditions.
         var needsWindow = s.Key is "TR22-2" or "TR31-2" or "TR32-1";
         var window = remainingOverride ?? (needsWindow ? Remaining() + 1 : (int?)null);
-        var scope = new ShotScope { Created = Time.time, State = s, Weapon = w, Ammo = ammo, FullAutoAtFire = mode == "fullauto", Generation = ws.ReloadGeneration, Ordinal = ws.Shots + 1, Previous = CurrentShot, Bonuses = Preview(s, w, ammo, window) };
+        var scope = new ShotScope
+        {
+            Created = Time.time,
+            State = s,
+            Weapon = w,
+            Ammo = ammo,
+            FullAutoAtFire = mode == "fullauto",
+            Generation = ws.ReloadGeneration,
+            Ordinal = ws.Shots + 1,
+            Previous = CurrentShot,
+            Bonuses = Preview(s, w, ammo, window)
+        };
         if (s.Key == "TR22-2" && Pistol(w) && Remaining() == 0)
             scope.Bonuses.Damage = 2f;
         CurrentShot = scope;
@@ -627,6 +708,7 @@ internal static class ChestRigRuntime
             if (ws.Consecutive == 3)
                 ws.Earned = true;
         }
+
         ws.PreviousAmmo = ammo.StringTemplateId;
         if (ws.Charges > 0)
             ws.Charges--;
@@ -641,11 +723,13 @@ internal static class ChestRigRuntime
             s.Ledger.Until.Remove(s.Key + ":static");
             s.SprintSeconds = 0;
         }
+
         if (s.Key == "TR29-2" && s.BreathArmed)
         {
             s.BreathArmed = false;
             s.Ledger.Checklist[s.Key + ":breathSpent"] = 1;
         }
+
         if (s.Key == "AR03-2")
             s.HitDamage = 1f;
         if (s.Key == "TR25-1" && ws.Shots == 20)
@@ -655,17 +739,20 @@ internal static class ChestRigRuntime
             BackpackRuntime.RestoreLeg(p!, .3f);
             s.Cooldown(5f);
         }
+
         if (s.Key == "TR10-1" && Primary(p!, w) && Remaining() == 0)
             s.EmptyPrimary = true;
         if (s.Key == "TR22-2" && Pistol(w) && Remaining() == 0)
             ArmReload(s, 1.75f, w);
         return scope;
     }
+
     internal static void End(ShotScope? scope)
     {
         if (scope is not null && ReferenceEquals(CurrentShot, scope))
             CurrentShot = scope.Previous;
     }
+
     internal static bool TryShot(Shot shot, out ShotScope scope) => Shots.TryGetValue(shot, out scope!);
     internal static ShotScope? FindScope(Weapon w, int fireIndex) => ImpactScopes.TryGetValue((w.Id, fireIndex), out var scope) ? scope : null;
     internal static void Associate(Shot shot)
@@ -673,11 +760,13 @@ internal static class ChestRigRuntime
         if (CurrentShot is { } scope)
             TrackShot(shot, scope);
     }
+
     internal static void AssociateSibling(Shot shot, Shot parent)
     {
         if (Shots.TryGetValue(parent, out var scope))
             TrackShot(shot, scope);
     }
+
     private static void TrackShot(Shot shot, ShotScope scope)
     {
         // Keep reverse keys with the volley: finishing one cartridge must not
@@ -693,6 +782,7 @@ internal static class ChestRigRuntime
         scope.FinishedAt = -1;
         Volleys.Add(scope);
     }
+
     internal static void BulletFinished(Shot shot)
     {
         if (!Shots.TryGetValue(shot, out var s))
@@ -702,6 +792,7 @@ internal static class ChestRigRuntime
         if (s.Pending.Count == 0)
             s.FinishedAt = Time.time;
     }
+
     internal static void FleshHit(ShotScope v, Player target, EBodyPart part, bool killed)
     {
         if (target == v.State.Player)
@@ -722,12 +813,14 @@ internal static class ChestRigRuntime
             if (s.Key == "AR17-2" && v.Ordinal <= 10 && s.Emergency)
             { /* recoil is snapshotted at fire time */
             }
+
             if (s.Key == "TR24-2" && Vector3.Distance(p.Position, target.Position) >= 75)
             {
                 ArmReload(s, 1.6f);
                 s.CycleCharge = 1.75f;
             }
         }
+
         if (!killed)
             return;
         if (s.Key == "TR16-1" && ActorCapabilities.UsesStamina(p) && w.Mods.Any(m => m is SilencerItemClass) && s.Ready)
@@ -736,6 +829,7 @@ internal static class ChestRigRuntime
             BackpackRuntime.RestoreLeg(p, .3f);
             s.Cooldown(10f);
         }
+
         if (s.Key == "TR28-2" && ActorCapabilities.IsHuman(p) && w.WeapClass == "shotgun")
         {
             s.Arm("medical", 15f);
@@ -746,6 +840,7 @@ internal static class ChestRigRuntime
             }
         }
     }
+
     private static void FinishVolley(ShotScope v)
     {
         if (v.Finalized)
@@ -758,6 +853,7 @@ internal static class ChestRigRuntime
             ws.Outcomes[v.Ordinal] = false;
             FlushOutcomes(v.State, v.Weapon);
         }
+
         foreach (var shot in v.Pending)
             if (Shots.TryGetValue(shot, out var owner) && ReferenceEquals(owner, v))
                 Shots.Remove(shot);
@@ -771,11 +867,13 @@ internal static class ChestRigRuntime
             extra.Clear();
         }
     }
+
     private static void RemoveImpact((string Weapon, int FireIndex) key, ShotScope scope)
     {
         if (ImpactScopes.TryGetValue(key, out var owner) && ReferenceEquals(owner, scope))
             ImpactScopes.Remove(key);
     }
+
     private static void FlushOutcomes(State s, Weapon w)
     {
         var ws = s.Weapon(w);
@@ -790,6 +888,7 @@ internal static class ChestRigRuntime
             }
         }
     }
+
     internal static void ObserveMode(State s, Weapon w)
     {
         var ws = s.Weapon(w);
@@ -798,6 +897,7 @@ internal static class ChestRigRuntime
             ws.Selector = true;
         ws.Mode = mode;
     }
+
     internal static void Draw(State s, Weapon w)
     {
         var previous = s.LastWeapon;
@@ -813,6 +913,7 @@ internal static class ChestRigRuntime
             ws.DrawCharge = 2f;
         }
     }
+
     internal static void Check(Player p, Weapon w, int bit)
     {
         var s = Get(p);
@@ -826,6 +927,7 @@ internal static class ChestRigRuntime
             if (s.Key == "AR24-1" && ChestRigMedical.HasDressing(s))
                 s.DressingArmed = true;
         }
+
         if (bit == 2)
         {
             if (s.Key == "TR04-2" && !BackpackRuntime.Daytime() && s.Ready)
@@ -833,11 +935,13 @@ internal static class ChestRigRuntime
                 ArmReload(s, 1.75f);
                 s.Cooldown(30f);
             }
+
             if (s.Key == "TR14-2" && ActorCapabilities.UsesStamina(p) && s.Ready)
             {
                 RestoreArms(p, .4f);
                 s.Cooldown(20f);
             }
+
             if (s.Key == "TR26-2" && ActorCapabilities.UsesStamina(p) && s.PatrolCharged)
             {
                 BackpackRuntime.RestoreLeg(p, .5f);
@@ -846,8 +950,10 @@ internal static class ChestRigRuntime
                 EffectStatusModel.Notify(p.ProfileId, "rig:" + s.Key, s.Roll.Definition.ShortName, Time.time, "Leg Stamina recovery");
             }
         }
+
         Refresh(p);
     }
+
     internal static void ArmReload(State s, float factor, Weapon? weapon = null)
     {
         if (weapon is null)
@@ -856,6 +962,7 @@ internal static class ChestRigRuntime
             s.Weapon(weapon).ReloadBonus = factor;
         s.Arm(weapon is null ? "reload" : "reload:" + weapon.Id, 5f);
     }
+
     internal static float ReloadSpeed(State s, Weapon w)
     {
         var factor = s.Roll.ChestRig.Reload * Math.Max(s.Active("reload") ? s.ReloadBonus : 1f, s.Active("reload:" + w.Id) ? s.Weapon(w).ReloadBonus : 1f);
@@ -873,6 +980,7 @@ internal static class ChestRigRuntime
             factor *= 1.4f;
         return factor;
     }
+
     internal static void ReloadCompleted(Player p, Weapon w, bool emergency)
     {
         var s = Get(p);
@@ -895,13 +1003,14 @@ internal static class ChestRigRuntime
             s.Weapon(w).Charges = 10;
         if (s.Key == "TR30-1")
         {
-            var other = Primary(p, w) ? p.InventoryController.Inventory.Equipment.GetSlot(EquipmentSlot.Holster).ContainedItem as Weapon :
-                p.InventoryController.Inventory.Equipment.GetAllItems().OfType<Weapon>().FirstOrDefault(x => x.Id == s.LastPrimary);
+            var other = Primary(p, w) ? p.InventoryController.Inventory.Equipment.GetSlot(EquipmentSlot.Holster).ContainedItem as Weapon : p.InventoryController.Inventory.Equipment.GetAllItems().OfType<Weapon>().FirstOrDefault(x => x.Id == s.LastPrimary);
             if (other is not null)
                 s.Weapon(other).Charges = 3;
         }
+
         Refresh(p);
     }
+
     internal static float Value(Player p, string kind, bool observed = false)
     {
         if (!ActorCapabilities.UsesStamina(p))
@@ -921,6 +1030,7 @@ internal static class ChestRigRuntime
             return (s.Key == "AR20-1" ? 1.25f : 1f) * (s.Key == "AR16-1" && p.InventoryController.Inventory.Equipment.GetSlot(EquipmentSlot.Backpack).ContainedItem is null ? 1.7f : 1f) * (s.Key == "AR22-2" && s.Active("stamina") ? 1.6f : 1f);
         return 1f;
     }
+
     internal static float Movement(Player p)
     {
         var s = Get(p);
@@ -962,8 +1072,10 @@ internal static class ChestRigRuntime
                 factor *= .75f;
                 break;
         }
+
         return factor;
     }
+
     internal static float JumpHeight(Player p)
     {
         var s = Get(p);
@@ -971,6 +1083,7 @@ internal static class ChestRigRuntime
             return 1.25f;
         return s?.Key == "AR25-2" ? 1.35f : 1f;
     }
+
     internal static float Noise(Player p, string kind)
     {
         if (!ActorCapabilities.IsHuman(p))
@@ -990,6 +1103,7 @@ internal static class ChestRigRuntime
             return .25f;
         return 1f;
     }
+
     internal static IEnumerable<EffectStatusModel.Status> Statuses(Player? player)
     {
         if (player?.HealthController?.IsAlive != true)
@@ -1004,6 +1118,7 @@ internal static class ChestRigRuntime
                 if (key != "TR17-1" && s?.Key != key && Names.TryGetValue(key, out var name))
                     yield return new EffectStatusModel.Status("rig:" + key, name, false, 0f, pair.Value - Time.time);
             }
+
         if (s is null || s.Key == "TR17-1")
             yield break;
         var remaining = StatusRemaining(s.Ledger.Until, s.Key, Time.time);
@@ -1023,6 +1138,7 @@ internal static class ChestRigRuntime
             active |= s.Key == "AR05-1" && s.Reloading && LegendaryRuntime.RemainingAmmo(held) <= LegendaryRuntime.Capacity(held) * .25f;
             active |= s.Key == "TR06-1" && s.Reloading && s.EmergencyReloading;
         }
+
         active |= Knight(s) || s.Key == "AR18-2" && BlackParts(s.Player) > 0 || s.Key == "AR24-2" && Health(s.Player, EBodyPart.Chest) < .35f || s.Key == "AR26-2" && Health(s.Player) < .5f || s.Key == "AR06-2" && BlackArms(player) || s.Key == "AR11-1" && s.Reloading;
         active |= s.Key == "TR13-1" && ThreeFirearms(player) || s.Key == "TR14-1" && AdvancedMeleeRuntime.Crouched(player);
         active |= ServiceWindow.Active(player);
@@ -1036,6 +1152,7 @@ internal static class ChestRigRuntime
             remaining = Math.Max(remaining, bleed);
             active |= bleed > 0;
         }
+
         if (s.Key == "AR04-2")
             active |= ChestRigMedical.Uses.Values.Any(u => u.State == s && u.Bleeds.Any(b => Native.Get(b, "Existing") is true && ChestRigMedical.PauseBleed(s.Player.ActiveHealthController, u.Part, b.GetType().Name == "HeavyBleeding" ? EDamageType.HeavyBleeding : EDamageType.LightBleeding)));
         if (s.Key == "AR11-2")
@@ -1044,9 +1161,11 @@ internal static class ChestRigRuntime
             remaining = Math.Max(remaining, flash);
             active |= flash > 0;
         }
+
         if (active || cooldown > 0)
             yield return new EffectStatusModel.Status("rig:" + s.Key, s.Roll.Definition.ShortName, active, remaining, cooldown, charges > 0 ? charges + " charges" : s.CycleCharge > 1 ? "Next bolt cycle ready" : s.HitDamage > 1 ? "Next shot ready" : "");
     }
+
     internal static float StatusRemaining(Dictionary<string, float> timers, string key, float now)
     {
         var result = 0f;
@@ -1054,13 +1173,15 @@ internal static class ChestRigRuntime
         {
             // Compare the delimiter in place: no per-entry key concatenation,
             // LINQ iterator chain or captured state on every HUD refresh.
-            if (pair.Key.Length <= key.Length || pair.Key[key.Length] != ':' ||
-                !pair.Key.StartsWith(key, StringComparison.Ordinal) || !(pair.Value > now))
+            if (pair.Key.Length <= key.Length || pair.Key[key.Length] != ':' || !pair.Key.StartsWith(key, StringComparison.Ordinal) || !(pair.Value > now))
                 continue;
             var remaining = pair.Value - now;
             if (remaining < 100000f && remaining > result)
                 result = remaining;
         }
+
         return result;
     }
+
+    private static bool LightActive(LightComponent lamp) => lamp.GetType() == typeof(LightComponent) ? lamp.IsActive : Native.Get(lamp, "IsActive") is true;
 }

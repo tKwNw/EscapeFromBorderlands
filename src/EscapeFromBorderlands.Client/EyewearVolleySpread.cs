@@ -18,6 +18,7 @@ internal static partial class Eyewear
         internal readonly bool Known;
         internal readonly int Generation;
         internal ProjectileDirectionScope(ShotScope shot)
+
         {
             Shot = shot;
             Previous = shot.PelletRotation;
