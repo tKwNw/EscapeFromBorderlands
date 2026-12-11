@@ -40,7 +40,7 @@ internal static class HatMedical
     {
         if (p is null || item is not Meds)
             return 1;
-        var eyewear = Eyewear.Factor(p, HatStat.Medical);
+        var eyewear = Eyewear.Factor(p, HatStat.Medical) * BodyArmor.Factor(p, HatStat.Medical);
         if (Headwear.Get(p) is not { } s)
             return eyewear;
         return eyewear * Headwear.Factor(s, HatStat.Medical) * (ByPlayer.TryGetValue(p, out var u) && u.State == s && u.Item == item ? u.ChargeSpeed : Charge(s, item));
@@ -75,6 +75,7 @@ internal static class HatMedical
             if (s.Key == "HW016-1" && u.Motion == s.Motion && s.Still && s.Ready)
                 s.Buff(12, 25);
             if (u.ExtraHeal && s.Charges > 0 && s.Player.ActiveHealthController.GetBodyPartHealth(u.Part, false).Current > u.Hp)
+
             {
                 s.Charges--;
                 Headwear.Heal(s, 30, exact: u.Part);

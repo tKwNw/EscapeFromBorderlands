@@ -46,11 +46,15 @@ internal static partial class AdvancedMeleeRuntime
     {
         get; private set;
     }
-    private static readonly MethodInfo PainkillerFactory = typeof(ActiveHealthController).GetMethods()
-        .Single(m => m.Name == "AddEffect" && m.IsGenericMethodDefinition)
-        .MakeGenericMethod(typeof(ActiveHealthController).GetNestedType("PainKiller", BindingFlags.Public | BindingFlags.NonPublic)!);
-    private static readonly EBodyPart[] Limbs = { EBodyPart.LeftArm, EBodyPart.RightArm, EBodyPart.LeftLeg, EBodyPart.RightLeg };
 
+    private static readonly MethodInfo PainkillerFactory = typeof(ActiveHealthController).GetMethods().Single(m => m.Name == "AddEffect" && m.IsGenericMethodDefinition).MakeGenericMethod(typeof(ActiveHealthController).GetNestedType("PainKiller", BindingFlags.Public | BindingFlags.NonPublic)!);
+    private static readonly EBodyPart[] Limbs =
+    {
+        EBodyPart.LeftArm,
+        EBodyPart.RightArm,
+        EBodyPart.LeftLeg,
+        EBodyPart.RightLeg
+    };
     internal sealed class Flight
     {
         public JumpPlayerState State = null!;
@@ -82,26 +86,34 @@ internal static partial class AdvancedMeleeRuntime
         var equipment = player.InventoryController?.Inventory?.Equipment;
         if (equipment is null)
             yield break;
-        foreach (var slot in new[] { EquipmentSlot.FirstPrimaryWeapon, EquipmentSlot.SecondPrimaryWeapon })
-            if (equipment.GetSlot(slot)?.ContainedItem is Weapon weapon)
-                yield return weapon;
+        if (equipment.GetSlot(EquipmentSlot.FirstPrimaryWeapon)?.ContainedItem is Weapon first)
+            yield return first;
+        if (equipment.GetSlot(EquipmentSlot.SecondPrimaryWeapon)?.ContainedItem is Weapon second)
+            yield return second;
     }
 
-    public static bool Bleeding(Player? player) => player?.ActiveHealthController?.GetAllEffects()
-        .OfType<ActiveHealthController.Bleeding>().Any(e => e.Existing) == true;
-
+    public static bool Bleeding(Player? player) => player?.ActiveHealthController?.GetAllEffects().OfType<ActiveHealthController.Bleeding>().Any(e => e.Existing) == true;
     public static bool Crouched(Player player) => !player.MovementContext.IsInPronePose && player.PoseLevel < .5f;
-
     public static bool Enabled(Player player, MeleeEffectDefinition effect)
     {
         if (effect.RequiresSniper && !Primaries(player).Any(w => w.WeapClass == "sniperRifle"))
             return false;
         if (effect.RequiresEmptyPrimaries)
         {
-            var weapons = Primaries(player).ToArray();
-            if (weapons.Length == 0 || weapons.Any(w => w.ChamberAmmoCount + w.GetCurrentMagazineCount() > 0))
+            Weapon? first = null, second = null;
+            // Capture both references before reading ammo, just like ToArray.
+            foreach (var weapon in Primaries(player))
+            {
+                if (first is null)
+                    first = weapon;
+                else
+                    second = weapon;
+            }
+
+            if (first is null || first.ChamberAmmoCount + first.GetCurrentMagazineCount() > 0 || second is not null && second.ChamberAmmoCount + second.GetCurrentMagazineCount() > 0)
                 return false;
         }
+
         if (effect.RequiresBleeding && !Bleeding(player))
             return false;
         if (effect.RequiresProne && !player.MovementContext.IsInPronePose)
@@ -115,11 +127,13 @@ internal static partial class AdvancedMeleeRuntime
             if (hour >= 6 && hour < 20)
                 return false;
         }
+
         return true;
     }
 
     internal static bool HasPendingHoldWork(Player player) => WeightReduced.Contains(player) || Flights.ContainsKey(player);
     internal static bool HasAnyPendingHoldWork => WeightReduced.Count != 0 || Flights.Count != 0;
+
     internal static void AddPendingHoldWork(RaidPlayerWorkset work)
     {
         work.Add(WeightReduced);
@@ -142,6 +156,7 @@ internal static partial class AdvancedMeleeRuntime
                 PlayerRefresh.Weight(player, "melee weight");
             }
         }
+
         if (Flights.TryGetValue(player, out var flight))
         {
             if (!player.MovementContext.IsGrounded)
@@ -151,6 +166,7 @@ internal static partial class AdvancedMeleeRuntime
             if (held?.Effect.ExtraJumpHeightMultiplier <= 0f || held is null)
                 flight.Available = false;
         }
+
         if (held is null)
             return;
         var s = held.Advanced;
@@ -174,6 +190,7 @@ internal static partial class AdvancedMeleeRuntime
                     Restore(player.Physical.Stamina, effect.StationaryLegStaminaPerSecond * recoveryTime);
                 MeleeRuntime.Heal(player, effect.StationaryHealPerSecond * recoveryTime);
             }
+
             if (effect.Ability == "sprint_charge")
             {
                 var sprinting = player.MovementContext.IsSprintEnabled && player.InputDirection.sqrMagnitude > .0001f && moved.sqrMagnitude > .000001f;
@@ -187,8 +204,10 @@ internal static partial class AdvancedMeleeRuntime
                         s.Charged = true;
                 }
             }
+
             s.LastPosition = position;
         }
+
         if (effect.HoldPainkiller)
         {
             if (s.HeldPainkiller?.Existing != true)
@@ -196,6 +215,7 @@ internal static partial class AdvancedMeleeRuntime
             else
                 s.HeldPainkiller.AddWorkTime(2f, true);
         }
+
         s.LastUpdate = now;
     }
 
@@ -203,14 +223,33 @@ internal static partial class AdvancedMeleeRuntime
     {
         if (WeightReduced.Count == 0 && Flights.Count == 0 && KillPainkillers.Count == 0)
             return;
-        foreach (var player in WeightReduced.Where(p => p.HealthController?.IsAlive != true).ToArray())
-            WeightReduced.Remove(player);
-        foreach (var player in Flights.Keys.Where(p => p.HealthController?.IsAlive != true).ToArray())
-            Flights.Remove(player);
-        foreach (var player in KillPainkillers.Keys.Where(p => p.HealthController?.IsAlive != true || !KillPainkillers[p].Existing).ToArray())
+        var removed = WorkList<Player>.Rent();
+        try
         {
-            KillPainkillers.Remove(player);
-            KillPainkillerSources.Remove(player);
+            foreach (var player in WeightReduced)
+                if (player.HealthController?.IsAlive != true)
+                    removed.Add(player);
+            foreach (var player in removed)
+                WeightReduced.Remove(player);
+            removed.Clear();
+            foreach (var player in Flights.Keys)
+                if (player.HealthController?.IsAlive != true)
+                    removed.Add(player);
+            foreach (var player in removed)
+                Flights.Remove(player);
+            removed.Clear();
+            foreach (var pair in KillPainkillers)
+                if (pair.Key.HealthController?.IsAlive != true || !pair.Value.Existing)
+                    removed.Add(pair.Key);
+            foreach (var player in removed)
+            {
+                KillPainkillers.Remove(player);
+                KillPainkillerSources.Remove(player);
+            }
+        }
+        finally
+        {
+            WorkList<Player>.Return(removed);
         }
     }
 
@@ -230,18 +269,19 @@ internal static partial class AdvancedMeleeRuntime
             s.ChainTarget = string.Empty;
             s.ChainPenetration = 0f;
         }
+
         s.PreviousAttackConnected = false;
         s.Connected.Clear();
         s.BleedingBeforeHit.Clear();
         s.Stab = stab;
-        s.AttackCharged = e.Ability == "draw_charge" ? s.FirstAttack :
-            e.Ability == "counter_charge" ? s.Charged : stab && s.Charged;
+        s.AttackCharged = e.Ability == "draw_charge" ? s.FirstAttack : e.Ability == "counter_charge" ? s.Charged : stab && s.Charged;
         s.FirstAttack = false;
         if (s.AttackCharged)
         {
             s.Charged = false;
             s.SprintSince = Time.time;
         }
+
         if (stab)
             s.SlashSpeed = 0f;
         s.AttackSlashSpeed = s.SlashSpeed;
@@ -258,7 +298,8 @@ internal static partial class AdvancedMeleeRuntime
         var e = held.Effect;
         if (!s.Connected.Add(target.ProfileId))
             return;
-        if (ActorCapabilities.UsesStamina(held.Player) && e.BleedingHitLegStaminaFraction > 0f)
+        if (ActorCapabilities.UsesStamina(held.Player) &&
+            (e.BleedingHitLegStaminaFraction > 0f || e.BleedingHitArmStaminaFraction > 0f))
             s.BleedingBeforeHit[target.ProfileId] = Bleeding(target);
         s.PreviousAttackConnected = true;
         if (e.ChainPenetrationPerHit > 0f)
@@ -268,6 +309,7 @@ internal static partial class AdvancedMeleeRuntime
                 s.ChainPenetration = 0f;
                 s.AttackChainPenetration = 0f;
             }
+
             s.ChainTarget = target.ProfileId;
             s.ChainPenetration = Math.Min(e.ChainPenetrationMaximum, s.ChainPenetration + e.ChainPenetrationPerHit);
         }
@@ -291,16 +333,12 @@ internal static partial class AdvancedMeleeRuntime
             if (stab && e.LongStabDistance > 0f && distance.magnitude >= e.LongStabDistance)
                 factor *= e.LongStabDamageMultiplier;
         }
+
         return factor;
     }
 
-    public static float Penetration(MeleeRuntime.HeldState held, bool stab, EBodyPart part) =>
-        (held.Advanced.AttackCharged ? held.Effect.ChargedPenetrationBonus : 0f) +
-        (!stab && part == EBodyPart.Head ? held.Effect.HeadSlashPenetrationBonus : 0f) + held.Advanced.AttackChainPenetration;
-
-    public static float Reach(MeleeRuntime.HeldState held) => held.Effect.ReachMultiplier *
-        (held.Advanced.AttackCharged && held.Advanced.Stab ? held.Effect.ChargedReachMultiplier : 1f);
-
+    public static float Penetration(MeleeRuntime.HeldState held, bool stab, EBodyPart part) => (held.Advanced.AttackCharged ? held.Effect.ChargedPenetrationBonus : 0f) + (!stab && part == EBodyPart.Head ? held.Effect.HeadSlashPenetrationBonus : 0f) + held.Advanced.AttackChainPenetration;
+    public static float Reach(MeleeRuntime.HeldState held) => held.Effect.ReachMultiplier * (held.Advanced.AttackCharged && held.Advanced.Stab ? held.Effect.ChargedReachMultiplier : 1f);
     public static float Speed(MeleeRuntime.HeldState held)
     {
         var e = held.Effect;
@@ -308,6 +346,7 @@ internal static partial class AdvancedMeleeRuntime
         bonus += NearbySpeedBonus(held);
         return e.AttackSpeedMultiplier * (1f + bonus);
     }
+
     internal static float NearbySpeedBonus(MeleeRuntime.HeldState held)
     {
         var e = held.Effect;
@@ -317,8 +356,7 @@ internal static partial class AdvancedMeleeRuntime
         var position = owner.Position;
         var count = 0;
         foreach (var p in Singleton<GameWorld>.Instance.AllAlivePlayersList)
-            if (p != owner && p.HealthController?.IsAlive == true &&
-                Vector3.Distance(p.Position, position) <= e.NearbyEnemyRadius && Enemy(owner, p))
+            if (p != owner && p.HealthController?.IsAlive == true && Vector3.Distance(p.Position, position) <= e.NearbyEnemyRadius && Enemy(owner, p))
                 count++;
         return Math.Min(e.NearbyEnemySpeedMaximum, count * e.NearbyEnemySpeedBonus);
     }
@@ -359,8 +397,7 @@ internal static partial class AdvancedMeleeRuntime
     {
         var attacker = MeleeRuntime.OwnerOfDamage(info);
         var held = MeleeRuntime.Held(target);
-        if (actualDamage <= 0f || held?.Effect.Ability != "counter_charge" || attacker is null || attacker == target ||
-            info.DamageType is not (EDamageType.Bullet or EDamageType.Melee or EDamageType.Explosion or EDamageType.GrenadeFragment or EDamageType.ThermobaricExplosion))
+        if (actualDamage <= 0f || held?.Effect.Ability != "counter_charge" || attacker is null || attacker == target || info.DamageType is not (EDamageType.Bullet or EDamageType.Melee or EDamageType.Explosion or EDamageType.GrenadeFragment or EDamageType.ThermobaricExplosion))
             return;
         held.Advanced.Charged = true;
     }
@@ -374,7 +411,10 @@ internal static partial class AdvancedMeleeRuntime
         if (e.Ability == "combo" && !s.Stab)
             s.Charged = true;
         if (ActorCapabilities.UsesStamina(held.Player) && s.BleedingBeforeHit.TryGetValue(target.ProfileId, out var bleeding) && bleeding)
+        {
             Restore(held.Player.Physical.Stamina, e.BleedingHitLegStaminaFraction);
+            Restore(held.Player.Physical.HandsStamina, e.BleedingHitArmStaminaFraction);
+        }
         if (e.MarkedAttackerDamageMultiplier < 1f)
             s.MarkedEnemies.Add(target.ProfileId);
         if (!s.Stab && part == EBodyPart.Chest && e.ChestSlashStomachDamage > 0f && target.HealthController.IsAlive)
@@ -407,9 +447,7 @@ internal static partial class AdvancedMeleeRuntime
         }
     }
 
-    private static ActiveHealthController.Effect Painkiller(Player player, float seconds) =>
-        (ActiveHealthController.Effect)PainkillerFactory.Invoke(player.ActiveHealthController, new object?[] { EBodyPart.Head, 0f, seconds, 0f, 1f, null })!;
-
+    private static ActiveHealthController.Effect Painkiller(Player player, float seconds) => (ActiveHealthController.Effect)PainkillerFactory.Invoke(player.ActiveHealthController, new object?[] { EBodyPart.Head, 0f, seconds, 0f, 1f, null })!;
     public static void Restore(Stamina stamina, float fraction)
     {
         if (fraction <= 0f)
@@ -433,8 +471,7 @@ internal static partial class AdvancedMeleeRuntime
 
     public static bool ExtraJump(Player player)
     {
-        if (!Flights.TryGetValue(player, out var flight) || !flight.Available || player.MovementContext.IsGrounded ||
-            player.MovementContext.CurrentState != flight.State || flight.State._jumpState != JumpPlayerState.EJumpState.Jump)
+        if (!Flights.TryGetValue(player, out var flight) || !flight.Available || player.MovementContext.IsGrounded || player.MovementContext.CurrentState != flight.State || flight.State._jumpState != JumpPlayerState.EJumpState.Jump)
             return false;
         var effect = MeleeRuntime.Effect(player);
         if (player.Physical is not Physical physical)
@@ -453,8 +490,6 @@ internal static partial class AdvancedMeleeRuntime
         state._framesWithoutMotion = 0;
         return true;
     }
-    internal static bool ExtraJumpReady(Player player) => Flights.TryGetValue(player, out var flight) && flight.Available &&
-        !player.MovementContext.IsGrounded && player.MovementContext.CurrentState == flight.State &&
-        flight.State._jumpState == JumpPlayerState.EJumpState.Jump && MeleeRuntime.Effect(player)?.ExtraJumpHeightMultiplier > 0f &&
-        player.Physical is Physical && (!ActorCapabilities.UsesStamina(player) || player.Physical.CanJump) && player.MovementContext.CanJump;
+
+    internal static bool ExtraJumpReady(Player player) => Flights.TryGetValue(player, out var flight) && flight.Available && !player.MovementContext.IsGrounded && player.MovementContext.CurrentState == flight.State && flight.State._jumpState == JumpPlayerState.EJumpState.Jump && MeleeRuntime.Effect(player)?.ExtraJumpHeightMultiplier > 0f && player.Physical is Physical && (!ActorCapabilities.UsesStamina(player) || player.Physical.CanJump) && player.MovementContext.CanJump;
 }

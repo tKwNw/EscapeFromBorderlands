@@ -68,6 +68,7 @@ internal static class StorageScrollLayout
     internal static void Cancel(Component component)
     {
         if (component is ScrollRect scroll && Pending.TryGetValue(scroll, out var alignment))
+
         {
             alignment.Cancelled = true;
             Pending.Remove(scroll);

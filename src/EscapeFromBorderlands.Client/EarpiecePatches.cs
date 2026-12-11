@@ -35,7 +35,11 @@ internal static class EarpieceCartridgePatch
 [HarmonyPatch(typeof(Player), nameof(Player.OnDead))]
 internal static class EarpieceKillPatch
 {
-    private static void Prefix(Player __instance) => EarpieceRuntime.Killed(__instance);
+    private static void Prefix(Player __instance)
+    {
+        if (!BodyArmor.SecondaryDamage)
+            EarpieceRuntime.Killed(__instance);
+    }
 }
 [HarmonyPatch(typeof(Weapon), "get_RecoilDelta")]
 internal static class EarpieceRecoilPatch
@@ -74,7 +78,7 @@ internal static class EarpieceAimPatch
     private static void Postfix(ProceduralWeaponAnimation __instance)
     {
         var player = ActorLookup.Find(__instance, ActorMember.Animation);
-        var factor = EarpieceRuntime.Aim(player) * Headwear.Factor(Headwear.Get(__instance), HatStat.Aim) * Eyewear.Factor(player, HatStat.Aim);
+        var factor = EarpieceRuntime.Aim(player) * Headwear.Factor(Headwear.Get(__instance), HatStat.Aim) * Eyewear.Factor(player, HatStat.Aim) * BodyArmor.Factor(player, HatStat.Aim);
         if (factor == 1f)
             return;
         var speed = (float)Speed.GetValue(__instance)! * factor;
@@ -196,6 +200,7 @@ internal static class EarpieceDamagePatch
 internal static class EarpieceContusionPatch
 {
     private static bool Prefix(ActiveHealthController __instance, ref float applyTime)
+
     {
         if (EarpieceFlashScope.Depth > 0)
             applyTime *= EarpieceRuntime.Contusion(__instance.Player);
@@ -206,6 +211,7 @@ internal static class EarpieceContusionPatch
 internal static class EarpieceTinnitusPatch
 {
     private static void Prefix(Player __instance, ref float time)
+
     {
         if (EarpieceRuntime.Is(__instance, "EP03-1"))
             time *= .25f;
@@ -215,6 +221,7 @@ internal static class EarpieceTinnitusPatch
 internal static class EarpieceEmittedStepPatch
 {
     private static void Prefix(object person, AISoundType type, ref float power)
+
     {
         if (type == AISoundType.step)
             power *= EarpieceRuntime.EmittedStep(person as Player) * Headwear.Factor(person as Player, HatStat.Noise);
@@ -227,6 +234,7 @@ internal static class EarpieceBreachPatch
 {
     private static void Prefix(WorldInteractiveObject interactive, out bool __state) => __state = (interactive as Door)?.IsBroken == true;
     private static void Postfix(WorldInteractiveObject interactive, InteractionResult interactionResult, Player user, bool __state)
+
     {
         if (!__state && interactionResult.InteractionType == EInteractionType.Breach && interactive is Door { IsBroken: true })
         {

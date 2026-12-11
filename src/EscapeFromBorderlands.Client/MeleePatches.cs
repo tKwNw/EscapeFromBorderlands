@@ -47,19 +47,16 @@ internal static class LegendaryMeleeArmorBlockPatch
 {
     private static void Prefix(ArmorComponent __instance, ref DamageInfo damageInfo)
     {
-        if (damageInfo.DamageType != EDamageType.Melee || damageInfo.Weapon is null ||
-            damageInfo.BlockedBy.HasValue || damageInfo.DeflectedBy.HasValue || __instance.Repairable.Durability <= 0f)
+        if (damageInfo.DamageType != EDamageType.Melee || damageInfo.Weapon is null || damageInfo.BlockedBy.HasValue || damageInfo.DeflectedBy.HasValue || __instance.Repairable.Durability <= 0f)
             return;
         var attacker = MeleeRuntime.OwnerOfDamage(damageInfo);
         damageInfo.Damage *= Headwear.Factor(attacker, HatStat.MeleeDamage);
         var held = MeleeRuntime.Held(attacker);
-        if (held?.Item.Id != damageInfo.Weapon.Id || held.Effect.BlockedHitDamage <= 0f ||
-            !MeleeRuntime.Enabled(held.Player, held.Effect))
+        if (held?.Item.Id != damageInfo.Weapon.Id || held.Effect.BlockedHitDamage <= 0f || !MeleeRuntime.Enabled(held.Player, held.Effect))
             return;
         // Native knife hits omit the penetration-status pass used by bullets. For this one ability,
         // use that same armor-resistance/chance formula before the normal armor damage calculation.
-        var resistance = ShotSharedMethods.RealResistance(__instance.Repairable.Durability,
-            __instance.Repairable.TemplateDurability, __instance.ArmorClass, damageInfo.PenetrationPower);
+        var resistance = ShotSharedMethods.RealResistance(__instance.Repairable.Durability, __instance.Repairable.TemplateDurability, __instance.ArmorClass, damageInfo.PenetrationPower);
         if (resistance.GetPenetrationChance(damageInfo.PenetrationPower) - UnityEngine.Random.value * 100f < 0f)
             damageInfo.BlockedBy = __instance.Item.Id;
     }
@@ -68,9 +65,7 @@ internal static class LegendaryMeleeArmorBlockPatch
 [HarmonyPatch]
 internal static class LegendaryMeleeHealthPatch
 {
-    private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController),
-        nameof(ActiveHealthController.ApplyDamage), new[] { typeof(EBodyPart), typeof(float), typeof(DamageInfo) });
-
+    private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController), nameof(ActiveHealthController.ApplyDamage), new[] { typeof(EBodyPart), typeof(float), typeof(DamageInfo) });
     [HarmonyPriority(Priority.Last)]
     private static void Prefix(ActiveHealthController __instance, ref float damage, ref DamageInfo damageInfo, out bool __state)
     {
@@ -79,14 +74,13 @@ internal static class LegendaryMeleeHealthPatch
             return;
         var attacker = MeleeRuntime.OwnerOfDamage(damageInfo);
         var heldAttacker = MeleeRuntime.Held(attacker);
-        if (damageInfo.DamageType == EDamageType.Melee && damageInfo.Weapon != null && heldAttacker?.Item.Id == damageInfo.Weapon.Id &&
-            MeleeRuntime.Enabled(heldAttacker.Player, heldAttacker.Effect) && heldAttacker.Effect.BlockedHitDamage > 0f &&
-            (damageInfo.BlockedBy.HasValue || damageInfo.DeflectedBy.HasValue))
+        if (damageInfo.DamageType == EDamageType.Melee && damageInfo.Weapon != null && heldAttacker?.Item.Id == damageInfo.Weapon.Id && MeleeRuntime.Enabled(heldAttacker.Player, heldAttacker.Effect) && heldAttacker.Effect.BlockedHitDamage > 0f && (damageInfo.BlockedBy.HasValue || damageInfo.DeflectedBy.HasValue))
         {
             // Native armor has already resolved this hit. Supply the promised blunt damage once, without a recursive second attack.
             damage = heldAttacker.Effect.BlockedHitDamage;
             damageInfo.BleedBlock = true;
         }
+
         var defenderEffect = MeleeRuntime.Effect(__instance.Player);
         if (damageInfo.DamageType == EDamageType.Fall && defenderEffect?.FallImmunity == true)
             damage = 0f;
@@ -95,9 +89,7 @@ internal static class LegendaryMeleeHealthPatch
         damageInfo.Damage = damage;
     }
 
-    private static void Postfix(ActiveHealthController __instance, EBodyPart bodyPart, DamageInfo damageInfo, float __result, bool __state) =>
-        OnDamage(__instance, bodyPart, damageInfo, __result, __state);
-
+    private static void Postfix(ActiveHealthController __instance, EBodyPart bodyPart, DamageInfo damageInfo, float __result, bool __state) => OnDamage(__instance, bodyPart, damageInfo, __result, __state);
     private static void OnDamage(ActiveHealthController health, EBodyPart part, DamageInfo info, float actual, bool wasAlive)
     {
         if (wasAlive)
@@ -205,16 +197,21 @@ internal static class LegendaryMeleeDestroyPatch
 [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.DirectApplyMotion))]
 internal static class LegendaryMeleeMovementPatch
 {
-    [ThreadStatic] private static int _depth;
+    [ThreadStatic]
+    private static int _depth;
     internal struct Snapshot
     {
         public int Depth;
         public float Limit;
         public bool Changed;
     }
+
     private static void Prefix(MovementContext __instance, Player? ____player, ref Vector3 motion, out Snapshot __state)
     {
-        __state = new Snapshot { Depth = _depth };
+        __state = new Snapshot
+        {
+            Depth = _depth
+        };
         _depth++;
         var player = ____player;
         if (__state.Depth != 0 || player is null || player.InputDirection.sqrMagnitude <= 0.0001f && !__instance.IsSprintEnabled)
@@ -234,6 +231,7 @@ internal static class LegendaryMeleeMovementPatch
                 __instance.CharacterController.SpeedLimit *= factor;
         }
     }
+
     private static Exception? Finalizer(MovementContext __instance, Snapshot __state, Exception? __exception)
     {
         if (__state.Changed)
@@ -246,11 +244,12 @@ internal static class LegendaryMeleeMovementPatch
 [HarmonyPatch(typeof(Stamina), nameof(Stamina.Process))]
 internal static class LegendaryMeleeSprintCostPatch
 {
-    internal sealed class Snapshot
+    internal struct Snapshot
     {
-        public Physical.Consumption Consumption = null!;
-        public Compute<float> Original = null!;
+        public Physical.Consumption Consumption;
+        public Compute<float> Original;
     }
+
     private static void Prefix(Stamina __instance, out Snapshot? __state) => Begin(__instance, out __state);
     internal static void Begin(Stamina __instance, out Snapshot? __state)
     {
@@ -262,17 +261,22 @@ internal static class LegendaryMeleeSprintCostPatch
         if (sprint is null)
             return;
         var original = sprint.Delta;
-        __state = new Snapshot { Consumption = sprint, Original = original };
+        __state = new Snapshot
+        {
+            Consumption = sprint,
+            Original = original
+        };
         // Change only sprint consumption in this Leg Stamina update. Hands, oxygen, restoration, and other consumption types retain native values.
         sprint.Delta = Scale(original, factor);
     }
+
     // Allocate captured providers only for active effects; neutral/bot entries remain allocation-free.
     private static Compute<float> Scale(Compute<float> original, float factor) => new(() => original.Value * factor);
     private static Exception? Finalizer(Snapshot? __state, Exception? __exception) => End(__state, __exception);
     internal static Exception? End(Snapshot? __state, Exception? __exception)
     {
-        if (__state != null)
-            __state.Consumption.Delta = __state.Original;
+        if (__state is { } snapshot)
+            snapshot.Consumption.Delta = snapshot.Original;
         return __exception;
     }
 }
@@ -304,8 +308,7 @@ internal static class LegendaryMeleeFallPatch
 [HarmonyPatch(typeof(Player), nameof(Player.CalculateMovementVolumeDefaultMultiplier))]
 internal static class LegendaryMeleeMovementAudioPatch
 {
-    private static void Postfix(Player __instance, ref float __result) =>
-        __result *= ActorCapabilities.IsHuman(__instance) ? MeleeRuntime.Effect(__instance)?.NoiseMultiplier ?? 1f : 1f;
+    private static void Postfix(Player __instance, ref float __result) => __result *= ActorCapabilities.IsHuman(__instance) ? MeleeRuntime.Effect(__instance)?.NoiseMultiplier ?? 1f : 1f;
 }
 
 [HarmonyPatch(typeof(GlobalEventDispatcher), nameof(GlobalEventDispatcher.PlaySound))]
@@ -359,7 +362,6 @@ internal static class LegendaryRedRebelExtractionPatch
     {
         if (__result || __instance.Id != RedRebel || player?.InventoryController?.Inventory is null)
             return;
-        __result = player.InventoryController.Inventory.GetPlayerItems(EPlayerItems.Equipment).Any(item =>
-            RarityResolver.TryGetDefinition(item, out var definition) && definition.SourceTemplateId == RedRebel);
+        __result = player.InventoryController.Inventory.GetPlayerItems(EPlayerItems.Equipment).Any(item => RarityResolver.TryGetDefinition(item, out var definition) && definition.SourceTemplateId == RedRebel);
     }
 }

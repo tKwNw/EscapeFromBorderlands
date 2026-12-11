@@ -38,6 +38,7 @@ internal static class ChestRigBallistics
     internal static void Apply(Shot shot, Ammo ammo, string playerId, ref EffectApplication application)
     {
         if (ChestRigCombat.FragmentFactor(ammo) is { } fragmentFactor)
+
         {
             shot.Damage *= fragmentFactor;
             return;
@@ -46,6 +47,7 @@ internal static class ChestRigBallistics
         if (scope is null)
         {
             if (shot.Weapon is Launcher && ChestRigRuntime.Get(FindRegisteredPlayer(playerId))?.Key == "AR21-2")
+
             {
                 shot.Damage *= 1.3f;
                 shot.InitialSpeed *= 1.4f;

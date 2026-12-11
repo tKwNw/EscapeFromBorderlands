@@ -308,6 +308,7 @@ internal static partial class Headwear
                 s.Buff(5);
         }
         if (s.Key == "HW042-1" && s.Ready && Math.Abs(s.Chamber - s.Magazine) <= 10)
+
         {
             s.Charges = s.DrawCharges = 1;
             s.Cool(35);
@@ -363,6 +364,7 @@ internal static partial class Headwear
             s.Second = Time.time + 5;
         }
         if (s.Key == "HW066-3" && s.Charges > 0 && item is IExplosiveItem { MaxExplosionDistance: > 0 } && grenade is not SmokeGrenade and not StunGrenade)
+
         {
             Enlarge(item.Id);
             s.Charges--;
@@ -450,6 +452,7 @@ internal static partial class Headwear
             if (s.DodgedSource == enemy.ProfileId && s.DodgedIndex == hit.FireIndex && Time.time - s.DodgedAt < .2f)
                 return false;
             if (s.Ready && Time.time - s.Quiet >= 15)
+
             {
                 s.Cool(30);
                 s.DodgedSource = enemy.ProfileId;
@@ -497,6 +500,7 @@ internal static partial class Headwear
             hit.Weapon is ThrowWeap g && hit.SourceId == g.StringTemplateId))
             s.Buff(20, 45);
         if (s.Key == "HW067-3" && part == EBodyPart.Head && firearm && s.Charges > 0)
+
         {
             s.Charges--;
             Heal(s, 25);
@@ -506,6 +510,7 @@ internal static partial class Headwear
     internal static void Searched(Player p, InventoryEquipment root)
     {
         if (Get(p) is { Key: "HW073-3" } s && Corpses.TryGetValue(root.Id, out var id) && s.Attackers.Contains(id) && s.Searched.Add(id))
+
         {
             Heal(s, 15, true);
             Notice(s, "Health restored");

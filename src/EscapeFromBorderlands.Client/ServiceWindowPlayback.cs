@@ -88,6 +88,7 @@ internal static class ServiceWindowPlayback
             if (Entries.TryGetValue(animator, out var previous))
             {
                 if (ReferenceEquals(previous.Controller, controller))
+
                 {
                     entry.Native = previous.Native;
                     entry.Logged = previous.Logged;
@@ -217,6 +218,7 @@ internal static class ServiceWindowPlaybackSpeedPatch
 {
     [HarmonyPostfix, HarmonyPriority(Priority.Last)]
     private static void Postfix(ObjectInHandsAnimator __instance, float speed)
+
     {
         if (__instance is FirearmsAnimator animator)
             ServiceWindowPlayback.NativeChanged(animator, speed);

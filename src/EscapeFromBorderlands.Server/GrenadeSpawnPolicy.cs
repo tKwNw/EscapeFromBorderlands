@@ -1,6 +1,6 @@
 namespace EscapeFromBorderlands.Server;
 
-internal sealed class GrenadeSpawnPolicy
+internal sealed partial class GrenadeSpawnPolicy
 {
     private readonly HashSet<string> AllIds;
     private readonly Dictionary<string, string[]> BySource;

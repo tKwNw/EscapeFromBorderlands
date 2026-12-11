@@ -323,6 +323,7 @@ internal static class LegendaryReloadCompletionPatch
         var original = callback;
         var actor = BackpackRuntime.Actor(__instance);
         var rig = ChestRigRuntime.Get(actor);
+        BodyArmor.ReloadStart(actor);
         if (rig is not null)
         {
             rig.Reloading = true;
@@ -346,6 +347,7 @@ internal static class LegendaryReloadCompletionPatch
                 if (actor is not null && rig is not null && ReferenceEquals(ChestRigRuntime.Get(actor), rig))
                     ChestRigRuntime.ReloadCompleted(actor, weapon, emergency);
             }
+            BodyArmor.ReloadEnd(actor, result.Succeed);
             if (rig is not null)
             {
                 rig.Reloading = false;

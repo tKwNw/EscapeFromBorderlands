@@ -17,71 +17,123 @@ internal static class ChestRigCombat
     private static readonly Dictionary<string, (string Owner, float Until)> Flashes = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, (float Factor, float Until)> FragmentFactors = new(StringComparer.Ordinal);
     internal static bool HasFragmentFactors => FragmentFactors.Count != 0;
+
     internal static float? FragmentFactor(Ammo ammo) => FragmentFactors.TryGetValue(ammo.Id, out var v) && v.Until > Time.time ? v.Factor : null;
     internal static void Fragment(Ammo ammo, float factor) => FragmentFactors[ammo.Id] = (factor, Time.time + 30f);
     private sealed class DoorAction
     {
-        internal ChestRigRuntime.State State = null!; internal Door Door = null!; internal EDoorState Before; internal float Until; internal bool Complete, Breach;
+        internal ChestRigRuntime.State State = null!;
+        internal Door Door = null!;
+        internal EDoorState Before;
+        internal float Until;
+        internal bool Complete, Breach;
     }
+
     private static readonly Dictionary<object, DoorAction> Doors = new();
     private static readonly Dictionary<Player.BaseGrenadeHandsController, (ChestRigRuntime.State State, float Until)> Throws = new();
     internal static void QueueDoor(object action, Player player, Door door, EDoorState before, bool breach = false)
     {
         if (ChestRigRuntime.Get(player) is { } s)
-            Doors[action] = new DoorAction { State = s, Door = door, Before = before, Breach = breach, Until = Time.time + 8f };
+            Doors[action] = new DoorAction
+            {
+                State = s,
+                Door = door,
+                Before = before,
+                Breach = breach,
+                Until = Time.time + 8f
+            };
     }
+
     internal static void DoorCompleted(object action)
     {
         if (Doors.TryGetValue(action, out var entry))
             entry.Complete = true;
         Maintain();
     }
+
     internal static void Maintain()
     {
         if (FragmentFactors.Count == 0 && Doors.Count == 0 && Throws.Count == 0)
             return;
-        foreach (var key in FragmentFactors.Where(kv => kv.Value.Until < Time.time).Select(kv => kv.Key).ToArray())
-            FragmentFactors.Remove(key);
-        foreach (var pair in Doors.ToArray())
+        var expired = WorkList<string>.Rent();
+        try
         {
-            var d = pair.Value;
-            var s = d.State;
-            if (d.Until < Time.time || ChestRigRuntime.Get(s.Player) != s)
+            foreach (var pair in FragmentFactors)
+                if (pair.Value.Until < Time.time)
+                    expired.Add(pair.Key);
+            foreach (var key in expired)
+                FragmentFactors.Remove(key);
+        }
+        finally
+        {
+            WorkList<string>.Return(expired);
+        }
+
+        var doors = WorkList<KeyValuePair<object, DoorAction>>.Rent();
+        try
+        {
+            doors.AddRange(Doors);
+            foreach (var pair in doors)
             {
-                Doors.Remove(pair.Key);
-                continue;
-            }
-            if (!d.Complete)
-                continue;
-            if (!d.Breach && (d.Door.DoorState == d.Before || d.Door.DoorState is not (EDoorState.Open or EDoorState.Shut)))
-                continue;
-            Doors.Remove(pair.Key);
-            if (!s.Ready)
-                continue;
-            if (d.Breach && d.Door.IsBroken)
-            {
-                if (s.Key == "TR20-1")
+                var d = pair.Value;
+                var s = d.State;
+                if (d.Until < Time.time || ChestRigRuntime.Get(s.Player) != s)
                 {
-                    ChestRigRuntime.RestoreArms(s.Player, .4f);
-                    ChestRigRuntime.ArmReload(s, 1.5f);
+                    Doors.Remove(pair.Key);
+                    continue;
+                }
+
+                if (!d.Complete)
+                    continue;
+                if (!d.Breach && (d.Door.DoorState == d.Before || d.Door.DoorState is not (EDoorState.Open or EDoorState.Shut)))
+                    continue;
+                Doors.Remove(pair.Key);
+                if (!s.Ready)
+                    continue;
+                if (d.Breach && d.Door.IsBroken)
+                {
+                    if (s.Key == "TR20-1")
+                    {
+                        ChestRigRuntime.RestoreArms(s.Player, .4f);
+                        ChestRigRuntime.ArmReload(s, 1.5f);
+                        s.Cooldown(20f);
+                    }
+
+                    if (s.Key == "AR19-2")
+                    {
+                        s.Arm("breach", 25f);
+                        s.Cooldown(25f);
+                    }
+                }
+                else if (s.Key == "AR15-2")
+                {
+                    s.Arm("door", 20f);
                     s.Cooldown(20f);
                 }
-                if (s.Key == "AR19-2")
-                {
-                    s.Arm("breach", 25f);
-                    s.Cooldown(25f);
-                }
-            }
-            else if (s.Key == "AR15-2")
-            {
-                s.Arm("door", 20f);
-                s.Cooldown(20f);
             }
         }
-        foreach (var key in Throws.Where(kv => kv.Value.Until < Time.time || ChestRigRuntime.Get(kv.Value.State.Player) != kv.Value.State).Select(kv => kv.Key).ToArray())
-            Throws.Remove(key);
+        finally
+        {
+            WorkList<KeyValuePair<object, DoorAction>>.Return(doors);
+        }
+
+        var throws = WorkList<Player.BaseGrenadeHandsController>.Rent();
+        try
+        {
+            foreach (var pair in Throws)
+                if (pair.Value.Until < Time.time || ChestRigRuntime.Get(pair.Value.State.Player) != pair.Value.State)
+                    throws.Add(pair.Key);
+            foreach (var key in throws)
+                Throws.Remove(key);
+        }
+        finally
+        {
+            WorkList<Player.BaseGrenadeHandsController>.Return(throws);
+        }
     }
-    [ThreadStatic] internal static string? FlashOwner;
+
+    [ThreadStatic]
+    internal static string? FlashOwner;
     internal static void Reset()
     {
         Flashes.Clear();
@@ -90,19 +142,42 @@ internal static class ChestRigCombat
         FragmentFactors.Clear();
         FlashOwner = null;
     }
+
     internal static bool BlindedBy(Player target, Player shooter) => Flashes.TryGetValue(target.ProfileId, out var flash) && flash.Owner == shooter.ProfileId && flash.Until > Time.time;
-    internal static float FlashRemaining(Player owner) => Flashes.Where(f => f.Value.Owner == owner.ProfileId && f.Value.Until > Time.time && Singleton<GameWorld>.Instance?.RegisteredPlayers.OfType<Player>().Any(p => p.ProfileId == f.Key && p.HealthController?.IsAlive == true) == true).Select(f => f.Value.Until - Time.time).DefaultIfEmpty(0f).Max();
+    internal static float FlashRemaining(Player owner)
+    {
+        // Keep expiry records until Reset, including their behavior if a clock is
+        // rewound. Only build an answer for the owner with a currently live flash.
+        var eligible = false;
+        foreach (var flash in Flashes.Values)
+            if (flash.Owner == owner.ProfileId && flash.Until > Time.time)
+            {
+                eligible = true;
+                break;
+            }
+
+        if (!eligible || Singleton<GameWorld>.Instance is not { } world)
+            return 0f;
+        var remaining = 0f;
+        foreach (var actor in world.RegisteredPlayers)
+            if (actor is Player player && player.ProfileId is { } id && Flashes.TryGetValue(id, out var flash) && flash.Owner == owner.ProfileId && flash.Until > Time.time && player.HealthController?.IsAlive == true)
+                remaining = Math.Max(remaining, flash.Until - Time.time);
+        return remaining;
+    }
+
     internal static void Flash(Player target, float seconds)
     {
         if (FlashOwner is { } owner && seconds > 0f)
             Flashes[target.ProfileId] = (owner, Time.time + seconds);
     }
+
     internal static void Thrown(Player.BaseGrenadeHandsController controller)
     {
         var s = ChestRigRuntime.Get(BackpackRuntime.Actor(controller));
         if (s?.Key == "TR07-1" && s.Ready)
             Throws[controller] = (s, Time.time + 10f);
     }
+
     internal static void ThrowCompleted(Player.BaseGrenadeHandsController controller)
     {
         if (!Throws.TryGetValue(controller, out var entry))
@@ -115,8 +190,10 @@ internal static class ChestRigCombat
             s.Cooldown(20f);
         }
     }
+
     internal static bool GrenadeBonus(Player.BaseGrenadeHandsController controller, string key) => ChestRigRuntime.Is(BackpackRuntime.Actor(controller), key);
 }
+
 [HarmonyPatch(typeof(ArmorComponent), nameof(ArmorComponent.ApplyDamage))]
 internal static class ChestRigArmorStopPatch
 {
@@ -134,6 +211,7 @@ internal static class ChestRigArmorStopPatch
             s.Arm("aim", 6f);
             s.Cooldown(20f);
         }
+
         if (s.Key == "AR01-2" && s.StillSeconds >= 3f)
             damageInfo.Damage *= .5f;
         if (s.Key == "AR03-2")
@@ -153,6 +231,7 @@ internal static class ChestRigArmorStopPatch
         }
     }
 }
+
 [HarmonyPatch(typeof(GameWorld), nameof(GameWorld.HackShot))]
 internal static class ChestRigMeleeDamagePatch
 {
@@ -162,6 +241,7 @@ internal static class ChestRigMeleeDamagePatch
             damageInfo.Damage *= 1.4f;
     }
 }
+
 [HarmonyPatch(typeof(Player.GrenadeHandsController), nameof(Player.GrenadeHandsController.Spawn))]
 internal static class ChestRigGrenadeReadyPatch
 {
@@ -171,6 +251,7 @@ internal static class ChestRigGrenadeReadyPatch
             animationSpeed *= 1.5f;
     }
 }
+
 [HarmonyPatch(typeof(Player.BaseGrenadeHandsController), nameof(Player.BaseGrenadeHandsController.CreateAndRegisterGrenade))]
 internal static class ChestRigGrenadeThrowPatch
 {
@@ -180,11 +261,13 @@ internal static class ChestRigGrenadeThrowPatch
             ChestRigCombat.Thrown(__instance);
     }
 }
+
 [HarmonyPatch(typeof(Player.BaseGrenadeHandsController), nameof(Player.BaseGrenadeHandsController.OnDropFinishedAction))]
 internal static class ChestRigGrenadeCompletionPatch
 {
     private static void Postfix(Player.BaseGrenadeHandsController __instance) => ChestRigCombat.ThrowCompleted(__instance);
 }
+
 internal sealed class ChestRigExplosive : IExplosiveItem
 {
     private readonly IExplosiveItem Source;
@@ -195,6 +278,7 @@ internal sealed class ChestRigExplosive : IExplosiveItem
         Damage = damage;
         Radius = radius;
     }
+
     public Vector3 Blindness => Source.Blindness;
     public Vector3 Contusion => Source.Contusion;
     public Vector3 ArmorDistanceDistanceDamage => new(Source.ArmorDistanceDistanceDamage.x * Radius, Source.ArmorDistanceDistanceDamage.y * Radius, Source.ArmorDistanceDistanceDamage.z * Damage);
@@ -203,6 +287,7 @@ internal sealed class ChestRigExplosive : IExplosiveItem
     public int FragmentsCount => Source.FragmentsCount;
     public float GetStrength => Source.GetStrength * Damage;
     public bool IsDummy => Source.IsDummy;
+
     public Ammo CreateFragment()
     {
         var ammo = Source.CreateFragment();
@@ -210,6 +295,7 @@ internal sealed class ChestRigExplosive : IExplosiveItem
         return ammo;
     }
 }
+
 [HarmonyPatch(typeof(Grenade), nameof(Grenade.Explosion), new[] { typeof(Grenade), typeof(IExplosiveItem), typeof(Vector3), typeof(string), typeof(IBallisticsCalculator), typeof(Item), typeof(Vector3), typeof(bool) })]
 internal static class ChestRigExplosionPatch
 {
@@ -227,12 +313,14 @@ internal static class ChestRigExplosionPatch
         if (s.Key == "AR21-2" && originalWeaponItem is Launcher)
             grenadeItem = new ChestRigExplosive(grenadeItem, 1.3f, 1.25f);
     }
+
     private static Exception? Finalizer(string? __state, Exception? __exception)
     {
         ChestRigCombat.FlashOwner = __state;
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.DoStun))]
 internal static class ChestRigFlashTrackingPatch
 {

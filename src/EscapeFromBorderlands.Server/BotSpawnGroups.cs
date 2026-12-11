@@ -8,6 +8,7 @@ internal static class BotSpawnGroups
     private static IReadOnlyDictionary<string, bool> CustomRoles = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
     private static IReadOnlySet<string> InfectedRoles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     internal static void SetCustomRoles(IReadOnlyDictionary<string, bool> roles, IReadOnlySet<string>? infectedRoles = null)
+
     {
         CustomRoles = roles;
         InfectedRoles = infectedRoles ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase);

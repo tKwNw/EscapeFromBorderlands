@@ -103,6 +103,7 @@ internal static class BackpackNightVisionPatch
             __instance.NoiseIntensity *= .2f;
     }
     private static Exception? Finalizer(BSG.CameraEffects.NightVision __instance, float __state, Exception? __exception)
+
     {
         __instance.NoiseIntensity = __state;
         return __exception;
@@ -119,6 +120,7 @@ internal static class BackpackBloomPatch
             __instance.m_BloomIntensity *= .2f;
     }
     private static Exception? Finalizer(UltimateBloom __instance, float __state, Exception? __exception)
+
     {
         __instance.m_BloomIntensity = __state;
         return __exception;

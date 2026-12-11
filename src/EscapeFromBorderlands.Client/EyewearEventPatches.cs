@@ -21,6 +21,7 @@ internal static class EyewearSearchPatch
             __state = s;
     }
     private static void Postfix(EFT.InventoryLogic.Operations.ActiveSearchContentOperation __instance, Eyewear.State? __state, ref Task __result)
+
     {
         if (__state is { } s && __result is not null)
             __result = Complete(__result, __instance, s, Eyewear.Generation);

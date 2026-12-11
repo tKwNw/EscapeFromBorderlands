@@ -101,6 +101,7 @@ internal static class StatRewardsIntegration
     private static Action<string>? Warning;
     private static bool Installed, ReportedFailure;
     internal static void Configure(LegendaryCatalog catalog, IReadOnlySet<string> registered, RarityConfiguration config, Action<string> warning)
+
     {
         Rolls = new(catalog.Variants, catalog.LegacyAliases, registered);
         Config = config;
@@ -115,6 +116,7 @@ internal static class StatRewardsIntegration
         var weapon = AccessTools.DeclaredMethod(generator, "GenerateWeaponPresetReward", [typeof(List<Item>)]);
         var gear = AccessTools.DeclaredMethod(generator, "GenerateGearReward", [typeof(List<Item>)]);
         if (pool?.ReturnType != typeof(List<MongoId>) || weapon?.ReturnType != typeof(void) || gear?.ReturnType != typeof(void))
+
         {
             Report(new MissingMethodException("Unsupported Stat Rewards random equipment methods; no compatibility hooks installed."));
             return false;
@@ -137,6 +139,7 @@ internal static class StatRewardsIntegration
         }
     }
     private static void Filter(string __0, ref List<MongoId> __result)
+
     {
         if (Config.Enabled && Rolls is not null)
             __result = Rolls.Filter(__0, __result);

@@ -40,6 +40,7 @@ internal sealed class TrailblazerPath
         var distance = (float)Math.Sqrt(delta.x * delta.x + delta.z * delta.z);
         Previous = position;
         if (!Finite(delta) || !float.IsFinite(distance) || distance > MaximumDropsPerAdvance * 5f)
+
         {
             Remainder = 0f;
             return;

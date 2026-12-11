@@ -60,9 +60,8 @@ internal static class BackpackEffectStatus
                 active = BackpackRuntime.Woods(p);
                 break;
             case "BP23-3":
-                var remaining = s.Record.Until.Where(kv => kv.Key.StartsWith("bleed:", StringComparison.Ordinal)).Select(kv => kv.Value - Time.time).DefaultIfEmpty(0f).Max();
-                rows.Add(new EffectStatusModel.Status(s.Key, s.Roll.Definition.ShortName, remaining > 0f, Math.Max(0f, remaining)));
-                return;
+                timer = BackpackNative.ClotImmunityKey;
+                break;
             case "BP24-1":
                 active = BackpackRuntime.Daytime();
                 break;

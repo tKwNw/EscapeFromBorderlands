@@ -17,6 +17,7 @@ internal static class HumanCachedValueRoute
         internal readonly MethodInfo Target, Postfix, Guard;
         internal bool Installed;
         internal Route(Type type, Type patch, string callback, string guard)
+
         {
             Target = AccessTools.PropertyGetter(type, "Value");
             Postfix = AccessTools.Method(patch, callback);

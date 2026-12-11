@@ -84,6 +84,7 @@ internal static class BackpackSearchSourcePatch
 internal static class BackpackSearchVolumePatch
 {
     private static void Prefix(BetterSource __instance, ref float volume)
+
     {
         if (BackpackAudio.Searches.TryGetValue(__instance, out var p))
             volume *= BackpackRuntime.Noise(p, "inventory");

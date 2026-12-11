@@ -97,6 +97,7 @@ internal static class EffectStatusModel
     internal readonly struct Status
     {
         internal Status(string key, string name, bool active, float seconds = 0f, float ready = 0f, string detail = "", bool visibleWhenInactive = false)
+
         {
             Key = key;
             Name = name;

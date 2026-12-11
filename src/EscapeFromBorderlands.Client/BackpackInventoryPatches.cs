@@ -29,19 +29,20 @@ internal static class BackpackHotbarPatch
             __result = true;
     }
 }
+
 [HarmonyPatch(typeof(InventoryController), nameof(InventoryController.IsAtReachablePlace))]
 internal static class BackpackReachabilityPatch
 {
     private static void Postfix(InventoryController __instance, Item item, ref bool __result)
     {
         var s = BackpackRuntime.Get(BackpackRuntime.Actor(__instance));
-        if (s is null || !(s.Key == "BP02-2" && item is Magazine ||
-            s.Key == "BP04-2" && item is EFT.InventoryLogic.Meds || s.Key == "BP35-1" && item is ThrowWeap))
+        if (s is null || !(s.Key == "BP02-2" && item is Magazine || s.Key == "BP04-2" && item is EFT.InventoryLogic.Meds || s.Key == "BP35-1" && item is ThrowWeap))
             return;
         if (BackpackNative.InBag(item, s.Bag))
             __result = true;
     }
 }
+
 [HarmonyPatch(typeof(Player.PlayerInventoryController), nameof(Player.PlayerInventoryController.ThrowItem))]
 internal static class BackpackDropPatch
 {
@@ -55,6 +56,7 @@ internal static class BackpackDropPatch
         }
     }
 }
+
 [HarmonyPatch(typeof(MovementContext), "get_CanSprint")]
 internal static class BackpackBlackLegSprintPatch
 {
@@ -67,10 +69,12 @@ internal static class BackpackBlackLegSprintPatch
             __result = true;
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.GetRotationMultiplier))]
 internal static class BackpackTurningPenaltyPatch
 {
-    private static void Postfix(Player __instance, ref float __result)
+    private static void Postfix(Player __instance, ref float __result) => Apply(__instance, ref __result);
+    internal static void Apply(Player __instance, ref float __result)
     {
         var s = BackpackRuntime.Get(__instance);
         if (s?.Key != "BP31-2" || !BackpackRuntime.Milestone(s) || __instance.HandsController?.IsAiming == true)

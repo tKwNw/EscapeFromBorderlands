@@ -26,7 +26,7 @@ Close the server before editing `config.json`, save your changes, then restart i
 | `priceMultipliers.Legendary` | `10.0` | Legendary price multiplier relative to the vanilla base. |
 | `createDefaultPresets` | `true` | Creates ready-to-use Legendary weapon presets. |
 
-Bot spawn percentages accept **0–99**. Each category has its own value: `guns`, `melee`, `backpacks`, `chestRigs`, `grenades`, `earpieces`, `armoredHeadwear`, `unarmoredHeadwear` and `eyewear`. A value of 0 disables Legendary selection for that category. These settings affect supported equipment; they do not give every bot a fixed number of Legendary items. Scavs use their own settings below.
+Bot spawn percentages accept **0–99**. Each category has its own value: `guns`, `melee`, `backpacks`, `chestRigs`, `grenades`, `earpieces`, `armoredHeadwear`, `unarmoredHeadwear`, `eyewear` and `bodyArmor`. A value of 0 disables Legendary selection for that category. These settings affect supported equipment; they do not give every bot a fixed number of Legendary items. Scavs use their own settings below.
 
 `factionSpawnChances.otherNonScavs` also covers eligible custom factions registered through MoreBotsAPI, including supported ISB and Black Division roles. Recognized bosses retain the boss settings. Ordinary/sniper Scavs and metadata-classified custom Scavs use `spawnChances.scavs`. Infected roles remain excluded. Custom roles without enough faction metadata are left unchanged.
 
@@ -45,8 +45,11 @@ For those custom roles, EFB applies the chance after their loadout is assembled.
 | `armoredHeadwear` | 0% | 1% |
 | `unarmoredHeadwear` | 1% | 1% |
 | `eyewear` | 1% | 1% |
+| `bodyArmor` | 0% | 1% |
 
 Headwear chances apply to the supported Legendary hats and helmets. Armored and unarmored headwear have independent settings.
+
+Body armor uses the `bodyArmor` category. Fresh defaults are 1% for PMCs and other supported non-Scav factions, 10% for bosses, 0% for Scavs and 1% for eligible loot-container items. When an older config lacks `bodyArmor`, EFB starts it from that category's existing `chestRigs` chance. Review the new values after updating if you want different armor spawn rates.
 
 Scav chances accept 0–99% and work independently of the PMC, boss and other non-Scav switches. Set a category to 0 to disable it. Equipped supported vanilla bases are upgraded after the loadout is complete; carried grenades also use their category chance. Ordinary/sniper Scavs work without MoreBotsAPI. Explicitly classified custom Scavs use these settings when optional metadata is available; infected and unclassified custom roles remain excluded. The same settings work with or without APBS, with each generated inventory evaluated once.
 
@@ -69,7 +72,8 @@ EFB creates `BepInEx/config/com.tKwNw.escapefromborderlands.cfg`. Edit it with t
 | Section | Settings |
 | --- | --- |
 | Headwear | Rebind the ability key (default **Shift+G**). Changes apply immediately and update in-game descriptions. |
-| Status icons | Enable or hide the display, toggle equipment categories including headwear, adjust horizontal/vertical position and change its size. Hiding the display leaves gameplay effects and timers active. |
+| Body armor | Rebind the ability key (default **Ctrl+F**). It is separate from headwear; descriptions update with the binding. |
+| Status icons | Enable or hide the display, toggle equipment categories including headwear and body armor, adjust horizontal/vertical position and change its size. Hiding the display leaves gameplay effects and timers active. |
 | Legendary grenades | Set seconds to restore 1 charge: **180** by default, with separate **300** defaults for Holy Hand Grenade and 9-Banger. Minimum 1 second; changes apply next raid. |
 | Holy Hand Grenade draw sound | Volume **0.50** by default. Use **0** to mute or **1** for full volume. Changes apply on the next draw; muting also stops the current cue. |
 

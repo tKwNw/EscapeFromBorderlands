@@ -19,14 +19,20 @@ internal static class ChestRigReload
             return;
         if (!ChestRigInventory.BeginSwap(pistol.Id))
             return;
+        List<Item>? carried = null;
+        List<Magazine>? candidates = null;
         try
         {
             var current = pistol.GetCurrentMagazine();
             if (current?.CurrentAddress is null)
                 return;
-            var carried = ChestRigInventory.Carried(s);
-            var candidates = carried.OfType<Magazine>().Where(m => m.Count > current.Count && m.CurrentAddress is not null).ToArray();
-            if (candidates.Length == 0)
+            carried = WorkList<Item>.Rent();
+            carried.AddRange(s.Player.InventoryController.Inventory.Equipment.GetAllItems());
+            candidates = WorkList<Magazine>.Rent();
+            foreach (var item in carried)
+                if (item is Magazine magazine && magazine.Count > current.Count && magazine.CurrentAddress is not null)
+                    candidates.Add(magazine);
+            if (candidates.Count == 0)
                 return;
             var installed = new HashSet<Magazine>();
             var installedIds = new HashSet<string>(StringComparer.Ordinal);
@@ -37,6 +43,7 @@ internal static class ChestRigReload
                 foreach (var magazine in weapon.GetAllItems().OfType<Magazine>())
                     installed.Add(magazine);
             }
+
             foreach (var next in candidates.Where(m => !installed.Contains(m) && !installedIds.Contains(m.Id)).OrderByDescending(m => m.Count))
             {
                 if (!PlayerRefresh.IsCurrentSession(world, generation) || ChestRigRuntime.Get(s.Player) != s || s.Player.HandsController?.Item?.Id == pistol.Id)
@@ -62,6 +69,10 @@ internal static class ChestRigReload
         {
             if (generation == PlayerRefresh.Generation)
                 ChestRigInventory.EndSwap(pistol.Id);
+            if (candidates is not null)
+                WorkList<Magazine>.Return(candidates);
+            if (carried is not null)
+                WorkList<Item>.Return(carried);
         }
     }
 }

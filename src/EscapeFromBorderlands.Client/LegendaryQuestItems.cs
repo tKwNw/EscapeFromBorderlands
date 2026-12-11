@@ -95,6 +95,7 @@ internal static class LegendaryQuestItemMatchPatch
     private static void Postfix(Item item, ConditionItem condition, IBaseHandbook handbook, ref bool __result)
     {
         if (LegendaryQuestItems.IsHandover(condition) && LegendaryQuestItems.HasProtectedItems(item))
+
         {
             __result = false;
             return;
@@ -141,6 +142,7 @@ internal static class LegendaryQuestEquipmentPatch
 internal static class LegendaryQuestAssemblyPatch
 {
     private static void Postfix(Weapon weapon, ref bool __result)
+
     {
         if (__result && LegendaryQuestItems.HasProtectedItems(weapon))
             __result = false;
@@ -152,6 +154,7 @@ internal static class LegendaryQuestPlacePatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(AccessTools.TypeByName("EFT.InteractionContextHelper+CG_GetAvailableActions4"), "method_0");
     private static void Postfix(Item nextItem, ref bool __result)
+
     {
         if (__result && LegendaryQuestItems.HasProtectedItems(nextItem))
             __result = false;

@@ -146,6 +146,8 @@ internal static class EarpieceAudio
     private static float Volume(Player? owner, string kind, EarpieceRuntime.State? listener, Headwear.State? hat)
     {
         var emitted = kind == "step" ? EarpieceRuntime.EmittedStep(owner) : 1f;
+        if (kind == "step" && owner == Headwear.Local)
+            emitted *= BodyArmor.Factor(owner, HatStat.Noise);
         if (kind == "step" && owner != Headwear.Local)
             emitted *= Headwear.Factor(owner, HatStat.Noise) * Headwear.Factor(hat, HatStat.ExternalSteps);
         var factor = listener is null ? emitted : EarpieceEffectRules.Volume(listener.Key, listener.Roll.Earpiece.SelfNoise,
@@ -370,6 +372,7 @@ internal static class EarpieceAudio
                     s.Retired = true;
                 }
                 if (s.Retired && pair.Key.PlayBackState != BetterSource.EPlayBackState.Playing)
+
                 {
                     Forget(pair.Key, true);
                     continue;
@@ -403,6 +406,7 @@ internal static class EarpieceAudio
                 {
                     s.RetryAt = now + 5f;
                     if (now >= s.ReportAt)
+
                     {
                         s.ReportAt = now + 30f;
                         Plugin.LogSource?.LogWarning($"EFB audio refresh failed; retrying with backoff. {error}");
@@ -419,6 +423,7 @@ internal static class EarpieceAudio
         }
         var ambient = Ambient;
         if (ambient != LastAmbient && MonoBehaviourSingleton<BetterAudio>.Instantiated)
+
         {
             RefreshHeadphones();
             LastAmbient = ambient;
@@ -494,6 +499,7 @@ internal static class EarpieceGunScopePatch
             EarpieceAudio.RegisterQueue(queue);
     }
     private static void Postfix(WeaponSoundPlayer __instance)
+
     {
         if (Native.Get(__instance, "_queue") is SuperBetterAudioQueue queue)
             EarpieceAudio.RegisterQueue(queue);
@@ -579,6 +585,7 @@ internal static class EarpieceClipDistancePatch
     // The native clip selection has its own distance blend/cutoff, independent
     // of AudioSource.maxDistance. Physical propagation delays remain unchanged.
     private static void Prefix(ref float distance)
+
     {
         if (EarpieceAudio.Current.Owner is { } owner)
             distance /= EarpieceAudio.Hearing(owner, EarpieceAudio.Current.Kind);
@@ -672,6 +679,7 @@ internal static class EarpieceSourceRangePatch
     [ThreadStatic] private static int Depth;
     private static IEnumerable<MethodBase> TargetMethods() => new[] { AccessTools.Method(typeof(SimpleSource), "SetRolloff"), AccessTools.Method(typeof(SuperSource), "SetRolloff"), AccessTools.Method(typeof(SuperSourceDistant), "SetRolloff") };
     private static void Prefix(BetterSource __instance, ref float __0, out int __state)
+
     {
         __state = Depth++;
         if (__state == 0)

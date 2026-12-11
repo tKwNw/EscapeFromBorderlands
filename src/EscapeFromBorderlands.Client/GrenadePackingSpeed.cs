@@ -17,6 +17,7 @@ internal static class GrenadePackingSpeed
     private static ConditionalWeakTable<object, Entry> Operations = new();
     internal static void Reset() => Operations = new();
     internal static T Track<T>(T operation, float factor) where T : class
+
     {
         Operations.Add(operation, new Entry { InitialFactor = factor });
         return operation;
@@ -45,6 +46,7 @@ internal static class GrenadePackingDelayPatch
         Native.Set(__instance, "_cooldown", GrenadePackingSpeed.Seconds(__instance, __state));
     }
     private static Exception? Finalizer(object __instance, float __state, Exception? __exception)
+
     {
         Native.Set(__instance, "_cooldown", __state);
         return __exception;

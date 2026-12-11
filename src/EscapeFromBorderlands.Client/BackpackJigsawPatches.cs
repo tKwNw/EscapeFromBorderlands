@@ -29,6 +29,7 @@ internal static class BackpackJigsawKitAvailabilityPatch
 internal static class BackpackJigsawKitConsumptionPatch
 {
     private static void Prefix(Player.PlayerInventoryController __instance, ref EFT.InventoryLogic.PlantingKit plantingKit)
+
     {
         if (BackpackRuntime.Is(BackpackRuntime.Actor(__instance), "BP33-2"))
             plantingKit = null!;

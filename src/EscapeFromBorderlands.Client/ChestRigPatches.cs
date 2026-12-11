@@ -35,6 +35,7 @@ internal static class ChestRigRecoilPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
+
     {
         if (WeaponStatReadBatch.ResolveStatRig(__instance) is { } s)
             __result = (1f + __result) * ChestRigRuntime.Stats(s, __instance).Recoil - 1f;
@@ -45,6 +46,7 @@ internal static class ChestRigErgonomicsPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
+
     {
         if (WeaponStatReadBatch.ResolveStatRig(__instance) is { } s)
             __result = (1f + __result) * ChestRigRuntime.Stats(s, __instance).Ergonomics - 1f;
@@ -55,6 +57,7 @@ internal static class ChestRigAccuracyPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
+
     {
         if (WeaponStatReadBatch.ResolveStatRig(__instance) is { } s)
             __result = (1f + __result) * ChestRigRuntime.Stats(s, __instance).Accuracy - 1f;
@@ -65,6 +68,7 @@ internal static class ChestRigVelocityPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
+
     {
         if (ChestRigNative.For(__instance) is { } s)
             __result = (1f + __result) * ChestRigRuntime.Stats(s, __instance).Velocity - 1f;
@@ -76,6 +80,7 @@ internal static class ChestRigFireRatePatch
     private static IEnumerable<MethodBase> TargetMethods() => new[] { AccessTools.PropertyGetter(typeof(Weapon), "FireRate"), AccessTools.PropertyGetter(typeof(Weapon), "SingleFireRate") };
     private static void Postfix(Weapon __instance, ref int __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref int __result)
+
     {
         if (ChestRigNative.For(__instance) is { } s)
             __result = Math.Max(1, (int)Math.Round(__result * ChestRigRuntime.Stats(s, __instance).FireRate));
@@ -85,6 +90,7 @@ internal static class ChestRigFireRatePatch
 internal static class ChestRigSwayPatch
 {
     private static void Prefix(BreathEffector __instance, out float __state)
+
     {
         __state = __instance.Intensity;
         var p = BackpackRuntime.Actor(__instance.Physical);
@@ -102,6 +108,7 @@ internal static class ChestRigSwayPatch
 internal static class ChestRigDrawSpeedPatch
 {
     private static void Postfix(Player.FirearmController __instance, Weapon weapon, ref float __result)
+
     {
         if (ChestRigRuntime.Get(BackpackRuntime.Actor(__instance)) is { } s)
             __result *= ChestRigNative.Swap(s, weapon);
@@ -130,6 +137,7 @@ internal static class ChestRigUtilitySpeedPatch
 internal static class ChestRigJumpPatch
 {
     private static void Postfix(JumpPlayerState __instance)
+
     {
         if (BackpackRuntime.Actor(__instance.MovementContext) is { } p)
             __instance._skilledBoost *= (float)Math.Sqrt(ChestRigRuntime.JumpHeight(p));
@@ -158,6 +166,7 @@ internal static class ChestRigDamagePatch
 {
     [ThreadStatic] internal static int Depth;
     private static void Prefix(ActiveHealthController __instance, EBodyPart bodyPart, ref float damage, DamageInfo damageInfo, out int __state)
+
     {
         __state = Depth++;
         if (__state == 0 && damageInfo.DamageType == EDamageType.Bullet && damageInfo.Player?.iPlayer is Player shooter && ChestRigRuntime.Is(shooter, "AR11-2") && ChestRigCombat.BlindedBy(__instance.Player, shooter))
@@ -174,13 +183,21 @@ internal static class ChestRigDamagePatch
 internal static class ChestRigMedStartPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController.MedEffect), nameof(ActiveHealthController.MedEffect.Started));
-    private static void Prefix(object __instance) => ChestRigMedical.Begin(__instance);
+    private static void Prefix(object __instance)
+    {
+        ChestRigMedical.Begin(__instance);
+        BodyArmor.MedicalBegin(__instance);
+    }
 }
 [HarmonyPatch]
 internal static class ChestRigMedEndPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController.MedEffect), nameof(ActiveHealthController.MedEffect.Residue));
-    private static void Postfix(object __instance) => ChestRigMedical.End(__instance);
+    private static void Postfix(object __instance)
+    {
+        ChestRigMedical.End(__instance);
+        BodyArmor.MedicalEnd(__instance);
+    }
 }
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.RestoreBodyPart))]
 internal static class ChestRigSurgeryPatch
@@ -194,6 +211,7 @@ internal static class ChestRigBleedPatch
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController), "DoBleed", new[] { typeof(bool), typeof(EBodyPart) });
     private static void Prefix(ActiveHealthController __instance, bool isHeavy, EBodyPart bodyPart, out bool __state) => __state = !ActorCapabilities.IsHuman(__instance.Player) || __instance.GetAllEffects().Any(e => e.Existing && e.BodyPart == bodyPart && e.GetType().Name == (isHeavy ? "HeavyBleeding" : "LightBleeding"));
     private static void Postfix(ActiveHealthController __instance, bool isHeavy, EBodyPart bodyPart, bool __state)
+
     {
         if (!__state)
             ChestRigMedical.NewBleed(__instance, isHeavy, bodyPart);
@@ -230,6 +248,7 @@ internal static class ChestRigMedicalCostPatch
 internal static class ChestRigMedSpeedPatch
 {
     private static void Postfix(HealthEffectsComponent __instance, ref float __result)
+
     {
         if (BackpackNative.ItemOwner(__instance.Item) is { } p)
             __result /= ChestRigMedical.UseSpeed(p, __instance.Item) * GrenadeBuffs.Medicine(p) * EarpieceRuntime.MedicalSpeed(p, __instance.Item) * HatMedical.Speed(p, __instance.Item);
@@ -239,6 +258,7 @@ internal static class ChestRigMedSpeedPatch
 internal static class ChestRigManualPackingPatch
 {
     private static void Postfix(Player.PlayerInventoryController.LoadMagazineProcess __instance)
+
     {
         ChestRigInventory.Packed(__instance._inventoryController);
         Headwear.Packed(BackpackRuntime.Actor(__instance._inventoryController));
@@ -265,6 +285,7 @@ internal static class ChestRigInjurySwayPatch
     {
         var p = ChestRigRuntime.States.Keys.FirstOrDefault(p => ReferenceEquals(p.ProceduralWeaponAnimation, __instance));
         if (p is not null && ChestRigRuntime.Is(p, "AR06-2") && ChestRigRuntime.BlackArms(p))
+
         {
             Factor.SetValue(__instance, (float)Factor.GetValue(__instance) * .5f);
             __instance.UpdateSwaySettings();
@@ -276,6 +297,7 @@ internal static class ChestRigInjurySwayPatch
 internal static class ChestRigUtilityResetPatch
 {
     private static void Prefix(Player.FirearmController.UtilityOperation __instance)
+
     {
         if (ChestRigUtilitySpeedPatch.Speeds.TryGetValue(__instance, out var speed))
         {
@@ -294,6 +316,7 @@ internal static class ChestRigBoltResetPatch
 internal static class ChestRigFlatErgonomicsPatch
 {
     private static void Postfix(Weapon __instance, ref float __result)
+
     {
         if (ChestRigNative.For(__instance) is { } s)
             __result += ChestRigRuntime.Stats(s, __instance).FlatErgonomics;

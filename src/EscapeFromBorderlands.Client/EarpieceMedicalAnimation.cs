@@ -32,6 +32,7 @@ internal static class EarpieceMedicalAnimation
             {
                 var e = pair.Value;
                 if (!PlayerRefresh.CanObserve(e.Player) || pair.Key == null || !ReferenceEquals(e.Player.HandsAnimator, pair.Key))
+
                 {
                     Entries.Remove(pair.Key!);
                     continue;

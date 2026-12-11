@@ -191,6 +191,7 @@ internal static class WeaponAttachmentInputs
         // An empty weapon has no traversal to cache. Retain the live base
         // denominator (including unusual floating-point inputs).
         if (((IReadOnlyList<Slot>)weapon.Slots).Count == 0 && weapon.Chambers.Length == 0)
+
         {
             stats = (0f, 0f / Mathf.Max(1f, weapon.Template.Ergonomics), 0f);
             return true;

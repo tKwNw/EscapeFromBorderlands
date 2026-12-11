@@ -13,6 +13,7 @@ internal sealed class WavePcm
     internal int Frames => Samples.Length / Channels;
     internal float Seconds => (float)Frames / SampleRate;
     private WavePcm(int channels, int sampleRate, float[] samples)
+
     {
         Channels = channels;
         SampleRate = sampleRate;

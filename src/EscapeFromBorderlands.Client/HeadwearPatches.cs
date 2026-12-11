@@ -23,16 +23,18 @@ internal static class HatEquipment
 {
     private static void Postfix(Player __instance, ItemAddress __1)
     {
-        if (__1 is SlotItemAddress { Slot: { } slot } && (slot.ParentItem is InventoryEquipment ||
-            Headwear.Get(__instance) is { } s && Headwear.Attached(s, slot.ParentItem)))
+        if (__1 is SlotItemAddress { Slot: { } slot } && (slot.ParentItem is InventoryEquipment || Headwear.Get(__instance) is { } s && Headwear.Attached(s, slot.ParentItem)))
             Headwear.EquipmentChanged(__instance);
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.OnDead))]
 internal static class HatDeath
 {
     private static void Prefix(Player __instance, IPlayer? ___LastAggressor, ref DamageInfo ___LastDamageInfo)
     {
+        if (BodyArmor.SecondaryDamage)
+            return;
         try
         {
             Headwear.Dead(__instance, ___LastAggressor, in ___LastDamageInfo);
@@ -41,6 +43,7 @@ internal static class HatDeath
         {
             Plugin.LogSource.LogWarning($"EFB headwear kill processing: {e.Message}");
         }
+
         try
         {
             Eyewear.Dead(__instance, ___LastAggressor, in ___LastDamageInfo);
@@ -51,6 +54,7 @@ internal static class HatDeath
         }
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.ApplyShot))]
 internal static class HatHit
 {
@@ -59,23 +63,24 @@ internal static class HatHit
         if (__result is not null)
             Headwear.BulletImpact(__instance, damageInfo, shotId);
     }
+
     private static void Prefix(Player __instance, DamageInfo damageInfo, EBodyPart bodyPartType)
     {
         _ = Headwear.Get(__instance);
         Headwear.Hit(__instance, damageInfo, bodyPartType);
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.ApplyDamageInfo))]
 internal static class HatIncoming
 {
-    private static bool Prefix(Player __instance, ref DamageInfo damageInfo, EBodyPart bodyPartType) =>
-        Headwear.Incoming(__instance, ref damageInfo, bodyPartType);
+    private static bool Prefix(Player __instance, ref DamageInfo damageInfo, EBodyPart bodyPartType) => Headwear.Incoming(__instance, ref damageInfo, bodyPartType);
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.ApplyDamage))]
 internal static class HatDamage
 {
-    private static void Prefix(ActiveHealthController __instance, ref float damage, ref DamageInfo damageInfo,
-        out (Headwear.State? State, float Before) __state)
+    private static void Prefix(ActiveHealthController __instance, ref float damage, ref DamageInfo damageInfo, out (Headwear.State? State, float Before) __state)
     {
         __state = default;
         HeadwearDiagnostics.Damage(Headwear.Get(__instance.Player), damageInfo, "ApplyDamage entry", damage);
@@ -86,47 +91,53 @@ internal static class HatDamage
             damageInfo.BleedBlock = true;
             return;
         }
-        if (damage > 0 && __instance.IsAlive &&
-            Headwear.Get(__instance.Player) is { Key: "HW005-1" or "HW019-1" or "HW038-2" or "HW067-3" or "HW073-3" or "HW085-1" } s)
+
+        if (damage > 0 && __instance.IsAlive && Headwear.Get(__instance.Player) is { Key: "HW005-1" or "HW019-1" or "HW038-2" or "HW067-3" or "HW073-3" or "HW085-1" } s)
             __state = (s, __instance.GetBodyPartHealth(EBodyPart.Common, false).Current);
     }
+
     private static void Postfix(ActiveHealthController __instance, EBodyPart bodyPart, DamageInfo damageInfo, (Headwear.State? State, float Before) __state)
     {
         if (__state.State is { Key: "HW019-1" } traced)
-            HeadwearDiagnostics.Damage(traced, damageInfo, "ApplyDamage exit (health lost)",
-                __state.Before - __instance.GetBodyPartHealth(EBodyPart.Common, false).Current);
+            HeadwearDiagnostics.Damage(traced, damageInfo, "ApplyDamage exit (health lost)", __state.Before - __instance.GetBodyPartHealth(EBodyPart.Common, false).Current);
         if (__state.State is { } s && __instance.IsAlive && __instance.GetBodyPartHealth(EBodyPart.Common, false).Current < __state.Before)
             Headwear.Damaged(s, damageInfo, bodyPart);
     }
 }
+
 [HarmonyPatch(typeof(ArmorComponent), nameof(ArmorComponent.ApplyDamage))]
 internal static class HatArmorImpact
 {
-    [ThreadStatic] private static (ArmorComponent? Armor, Headwear.State? State, float Factor) Impact;
+    [ThreadStatic]
+    private static (ArmorComponent? Armor, Headwear.State? State, float Factor) Impact;
     private static void Prefix(ArmorComponent __instance, DamageInfo damageInfo, out (ArmorComponent?, Headwear.State?, float) __state)
     {
         __state = Impact;
         var s = Headwear.ForArmor(__instance);
         Impact = (__instance, s, Headwear.ImmuneArmor(__instance, damageInfo) ? 0 : s is not null ? Headwear.Wear(s, __instance, damageInfo) : 1);
     }
+
     private static void Postfix(ArmorComponent __instance, ref DamageInfo damageInfo)
     {
-        if (Impact.Armor == __instance && Impact.State is { } s && damageInfo.DamageType == EDamageType.Bullet &&
-            damageInfo.Weapon is Weapon && (damageInfo.BlockedBy == __instance.Item.Id || damageInfo.DeflectedBy == __instance.Item.Id))
+        if (Impact.Armor == __instance && Impact.State is { } s && damageInfo.DamageType == EDamageType.Bullet && damageInfo.Weapon is Weapon && (damageInfo.BlockedBy == __instance.Item.Id || damageInfo.DeflectedBy == __instance.Item.Id))
             Headwear.Stopped(s, __instance, ref damageInfo);
     }
+
     private static Exception? Finalizer((ArmorComponent?, Headwear.State?, float) __state, Exception? __exception)
     {
         Impact = __state;
         return __exception;
     }
+
     internal static float Factor(ArmorComponent armor) => Impact.Armor == armor ? Impact.Factor : 1;
 }
+
 [HarmonyPatch(typeof(ArmorComponent), nameof(ArmorComponent.ApplyDurabilityDamage))]
 internal static class HatWear
 {
     private static void Prefix(ArmorComponent __instance, ref float armorDamage) => armorDamage *= HatArmorImpact.Factor(__instance);
 }
+
 [HarmonyPatch(typeof(ArmorComponent), nameof(ArmorComponent.ApplyExplosionDurabilityDamage))]
 internal static class HatExplosionWear
 {
@@ -137,6 +148,7 @@ internal static class HatExplosionWear
             armorDamage = 0;
             return;
         }
+
         if (Headwear.ForArmor(__instance) is not { } s)
             return;
         if (Headwear.Section(s, __instance.Item))
@@ -145,6 +157,7 @@ internal static class HatExplosionWear
             armorDamage *= .25f;
     }
 }
+
 [HarmonyPatch(typeof(ArmorComponent), nameof(ArmorComponent.Deflects))]
 internal static class HatRicochet
 {
@@ -161,9 +174,11 @@ internal static class HatRicochet
             yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(HatRicochet), nameof(Chance)));
             count++;
         }
+
         if (count != 1)
             throw new InvalidOperationException($"Expected one native ricochet vector, found {count}.");
     }
+
     private static Vector3 Chance(Vector3 original, ArmorComponent armor)
     {
         if (original.x <= 0 || Headwear.ForArmor(armor) is not { } s || !Headwear.Section(s, armor.Item))
@@ -174,9 +189,11 @@ internal static class HatRicochet
             original.x = Math.Min(.99f, original.x * factor);
             original.y = Math.Min(.99f, original.y * factor);
         }
+
         return original;
     }
 }
+
 [HarmonyPatch(typeof(ArmorComponent), "get_WeaponErgonomicPenalty")]
 internal static class HatEquipmentErgo
 {
@@ -186,6 +203,7 @@ internal static class HatEquipmentErgo
             __result = 0;
     }
 }
+
 [HarmonyPatch(typeof(Weapon), "get_ErgonomicsTotal")]
 internal static class HatFirearmErgo
 {
@@ -196,16 +214,19 @@ internal static class HatFirearmErgo
             __result = Math.Min(100, __result * factor);
     }
 }
+
 [HarmonyPatch(typeof(Player.FirearmController), nameof(Player.FirearmController.InitiateShot))]
 internal static class HatCartridge
 {
-    [ThreadStatic] internal static (Weapon Gun, float Penetration)? Current;
+    [ThreadStatic]
+    internal static (Weapon Gun, float Penetration)? Current;
     private static void Prefix(Player.FirearmController __instance, out (Weapon, float)? __state)
     {
         __state = Current;
         var factor = Headwear.Factor(WeaponCombatState.Owner(__instance), HatStat.Penetration);
         Current = factor == 1 ? null : (__instance.Item, factor);
     }
+
     private static void Postfix(Player.FirearmController __instance) => Headwear.Fired(WeaponCombatState.Owner(__instance));
     private static Exception? Finalizer((Weapon, float)? __state, Exception? __exception)
     {
@@ -213,6 +234,7 @@ internal static class HatCartridge
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(Player.FirearmController), nameof(Player.FirearmController.GetMalfunctionState))]
 internal static class HatMalfunction
 {
@@ -225,6 +247,7 @@ internal static class HatMalfunction
         return false;
     }
 }
+
 [HarmonyPatch(typeof(Player.FirearmController), nameof(Player.FirearmController.UpdateHipInaccuracy))]
 internal static class HatHipSpread
 {
@@ -239,6 +262,7 @@ internal static class HatHipSpread
         animation.Breath.HipPenalty = __instance.HipInaccuracy;
     }
 }
+
 [HarmonyPatch(typeof(EffectsController), "OnPlayerDamaged")]
 internal static class HatDamageCamera
 {
@@ -257,13 +281,17 @@ internal static class HatDamageCamera
                 yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(HatDamageCamera), nameof(Camera)));
                 count++;
             }
+
             yield return code;
         }
+
         if (count != 1)
             throw new InvalidOperationException($"Expected one damage camera force, found {count}.");
     }
+
     private static float Camera(float native, EffectsController e) => native * Headwear.Factor(PlayerField.GetValue(e) as Player, HatStat.Camera);
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.Look))]
 internal static class HatFreelook
 {
@@ -273,28 +301,32 @@ internal static class HatFreelook
         foreach (var code in instructions)
         {
             yield return code;
-            if (code.opcode != OpCodes.Ldfld || code.operand is not FieldInfo field || field.DeclaringType != typeof(EFTHardSettings) ||
-                field.Name is not ("MOUSE_LOOK_HORIZONTAL_LIMIT" or "MOUSE_LOOK_VERTICAL_LIMIT"))
+            if (code.opcode != OpCodes.Ldfld || code.operand is not FieldInfo field || field.DeclaringType != typeof(EFTHardSettings) || field.Name is not ("MOUSE_LOOK_HORIZONTAL_LIMIT" or "MOUSE_LOOK_VERTICAL_LIMIT"))
                 continue;
             yield return new CodeInstruction(OpCodes.Ldarg_0);
             yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(HatFreelook), nameof(Range)));
             count++;
         }
+
         if (count != 2)
             throw new InvalidOperationException($"Expected both native freelook limits, found {count}.");
     }
+
     private static Vector2 Range(Vector2 range, Player player) => range * Headwear.Factor(player, HatStat.Freelook);
 }
+
 [HarmonyPatch(typeof(MovementContext), "InertiaSmoothTilt")]
 internal static class HatLean
 {
-    private static void Prefix(MovementContext __instance, ref float deltaTime) => deltaTime *= Headwear.Factor(BackpackRuntime.Actor(__instance), HatStat.Lean);
+    private static void Prefix(MovementContext __instance, Player? ____player, ref float deltaTime) => deltaTime *= Headwear.Factor(____player, HatStat.Lean);
 }
+
 [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.SmoothPoseLevel))]
 internal static class HatStance
 {
-    private static void Prefix(MovementContext __instance, ref float deltaTime) => deltaTime *= Headwear.Factor(BackpackRuntime.Actor(__instance), HatStat.Stance);
+    private static void Prefix(MovementContext __instance, Player? ____player, ref float deltaTime) => deltaTime *= Headwear.Factor(____player, HatStat.Stance);
 }
+
 [HarmonyPatch]
 internal static class HatProneTransition
 {
@@ -318,30 +350,35 @@ internal static class HatProneTransition
                 code.operand = scaled;
                 count++;
             }
+
             yield return code;
         }
+
         if (count != 1)
             throw new InvalidOperationException("Native prone transition speed unavailable.");
     }
+
     private static float ScaledSpeed(MovementContext m) => m.TransitionSpeed * Headwear.Factor(BackpackRuntime.Actor(m), HatStat.Stance);
 }
+
 [HarmonyPatch(typeof(Player.FirearmController), "SprintStateChangedEvent")]
 internal static class HatSprintHands
 {
-    private static void Postfix(Player.FirearmController __instance, bool __0) =>
-        Headwear.SprintHands(WeaponCombatState.Owner(__instance), __instance.FirearmsAnimator, __0);
+    private static void Postfix(Player.FirearmController __instance, bool __0) => Headwear.SprintHands(WeaponCombatState.Owner(__instance), __instance.FirearmsAnimator, __0);
 }
+
 [HarmonyPatch(typeof(Player.FirearmController), nameof(Player.FirearmController.Spawn))]
 internal static class HatDrawStart
 {
-    private static void Prefix(Player.FirearmController __instance, ref float animationSpeed) =>
-        animationSpeed = Headwear.BeginDraw(WeaponCombatState.Owner(__instance), __instance.Item, animationSpeed);
+    private static void Prefix(Player.FirearmController __instance, ref float animationSpeed) => animationSpeed = Headwear.BeginDraw(WeaponCombatState.Owner(__instance), __instance.Item, animationSpeed);
 }
+
 [HarmonyPatch(typeof(Player.FirearmController.SpawnOperation), nameof(Player.FirearmController.SpawnOperation.WeaponAppeared))]
 internal static class HatDrawEnd
 {
     private static void Postfix(Player.FirearmController.SpawnOperation __instance) => Headwear.EndDraw(Headwear.Owner(__instance.Weapon));
 }
+
 [HarmonyPatch(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.UpdateWeaponVariables))]
 internal static class HatSway
 {
@@ -355,6 +392,7 @@ internal static class HatSway
         HatRecoilRecovery.Bind(__instance, s);
     }
 }
+
 [HarmonyPatch]
 internal static class HatRecoilRecovery
 {
@@ -366,6 +404,7 @@ internal static class HatRecoilRecovery
         Owners.Remove(recoil);
         Owners.Add(recoil, s);
     }
+
     private static IEnumerable<MethodBase> TargetMethods() => new[]
     {
         AccessTools.Method(typeof(NewRotationRecoilProcess), nameof(NewRotationRecoilProcess.CalculateRecoil)),
@@ -379,6 +418,7 @@ internal static class HatRecoilRecovery
         __state = __instance.ReturnSpeed;
         __instance.ReturnSpeed *= Headwear.Factor(s, HatStat.Recovery);
     }
+
     private static Exception? Finalizer(RecoilProcessBase __instance, float? __state, Exception? __exception)
     {
         if (__state.HasValue)
@@ -386,12 +426,13 @@ internal static class HatRecoilRecovery
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.ApplyHitDebuff))]
 internal static class HatSuppression
 {
-    private static bool Prefix(Player __instance, EDamageType damageType) =>
-        damageType != EDamageType.Bullet || Headwear.Get(__instance) is not { Key: "HW088-1" } s || Time.time >= s.Second;
+    private static bool Prefix(Player __instance, EDamageType damageType) => damageType != EDamageType.Bullet || Headwear.Get(__instance) is not { Key: "HW088-1" } s || Time.time >= s.Second;
 }
+
 [HarmonyPatch(typeof(Skill), nameof(Skill.OnTrigger))]
 internal static class HatSkillGain
 {
@@ -409,23 +450,29 @@ internal static class HatSkillGain
                 yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(HatSkillGain), nameof(Award)));
                 count++;
             }
+
             yield return code;
         }
+
         if (count != 1)
             throw new InvalidOperationException("Native skill award unavailable.");
     }
+
     private static float Award(float value, Skill skill) => value * Headwear.Factor(Headwear.Get(skill.SkillManager), HatStat.Skill);
 }
+
 [HarmonyPatch(typeof(SmokeGrenade), nameof(SmokeGrenade.OnExplosion))]
 internal static class HatSmokeStart
 {
     private static void Postfix(SmokeGrenade __instance) => Headwear.SmokeChanged(__instance, true);
 }
+
 [HarmonyPatch(typeof(SmokeGrenade), "InvokeEmissionEndEvent")]
 internal static class HatSmokeEnd
 {
     private static void Postfix(SmokeGrenade __instance) => Headwear.SmokeChanged(__instance, false);
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.SetExfiltrationPoint))]
 internal static class HatExfilEnter
 {
@@ -435,36 +482,39 @@ internal static class HatExfilEnter
             Headwear.ExfilChanged(__instance, __0, __1);
     }
 }
+
 [HarmonyPatch(typeof(EndByExitTrigerScenario), "StartExtraction")]
 internal static class HatExfilStart
 {
     private static void Postfix(EndByExitTrigerScenario __instance, ExfiltrationPoint trigger, Player player)
     {
-        if (Native.Get(__instance, "_escapes") is List<EndByExitTrigerScenario.LocationEscape> entries &&
-            entries.Any(e => e.Player == player && e.Trigger == trigger))
+        if (Native.Get(__instance, "_escapes") is List<EndByExitTrigerScenario.LocationEscape> entries && entries.Any(e => e.Player == player && e.Trigger == trigger))
             Headwear.ExfilChanged(player, trigger, true, true);
     }
 }
+
 [HarmonyPatch(typeof(EndByExitTrigerScenario), "CancelExtraction")]
 internal static class HatExfilCancel
 {
     private static void Postfix(ExfiltrationPoint trigger, Player player) => Headwear.ExfilChanged(player, trigger, false);
 }
+
 [HarmonyPatch(typeof(ExfiltrationPoint), nameof(ExfiltrationPoint.OnPlayerExit))]
 internal static class HatExfilExit
 {
     private static void Postfix(ExfiltrationPoint __instance, Player __0) => Headwear.ExfilChanged(__0, __instance, false);
 }
+
 [HarmonyPatch(typeof(EFT.InventoryLogic.Operations.ActiveSearchContentOperation), "SearchContent")]
 internal static class HatCorpseSearch
 {
     private static void Postfix(EFT.InventoryLogic.Operations.ActiveSearchContentOperation __instance, ref Task __result)
     {
         var p = BackpackSearch.Owner(__instance);
-        if (p is not null && Headwear.Is(p, "HW073-3") && BackpackSearch.CorpseRoot(__instance.Item) is { } root &&
-            __instance._searchController.ContainsUnknownItems(__instance.Item))
+        if (p is not null && Headwear.Is(p, "HW073-3") && BackpackSearch.CorpseRoot(__instance.Item) is { } root && __instance._searchController.ContainsUnknownItems(__instance.Item))
             __result = Wait(__result, __instance, p, root);
     }
+
     private static async Task Wait(Task search, EFT.InventoryLogic.Operations.ActiveSearchContentOperation op, Player p, InventoryEquipment root)
     {
         var world = PlayerRefresh.ActiveWorld(Singleton<GameWorld>.Instance);
@@ -472,11 +522,11 @@ internal static class HatCorpseSearch
         await search;
         if (!PlayerRefresh.IsCurrentSession(world, generation))
             return;
-        if (!op.Terminated && !op._searchController.ContainsUnknownItems(op.Item) &&
-            !root.GetAllItems().OfType<SearchableItem>().Any(i => op._searchController.ContainsUnknownItems(i)))
+        if (!op.Terminated && !op._searchController.ContainsUnknownItems(op.Item) && !root.GetAllItems().OfType<SearchableItem>().Any(i => op._searchController.ContainsUnknownItems(i)))
             Headwear.Searched(p, root);
     }
 }
+
 [HarmonyPatch(typeof(Player.BaseGrenadeHandsController), "CreateAndRegisterGrenade")]
 internal static class HatGrenadeRelease
 {
@@ -486,6 +536,7 @@ internal static class HatGrenadeRelease
             Headwear.Thrown(BackpackRuntime.Actor(__instance), __result, item);
     }
 }
+
 [HarmonyPatch(typeof(FirearmControllerSharedMethods), nameof(FirearmControllerSharedMethods.ApplyLightAndSoundHealthEffects))]
 internal static class HatFlash
 {
@@ -504,7 +555,7 @@ internal static partial class Headwear
 {
     internal static float BeginDraw(Player? p, Weapon weapon, float native)
     {
-        native *= Eyewear.Factor(p, HatStat.Draw);
+        native *= Eyewear.Factor(p, HatStat.Draw) * BodyArmor.Draw(p, weapon);
         if (Get(p) is not { } s || p is null)
             return native;
         var factor = Factor(s, HatStat.Draw);
@@ -519,10 +570,12 @@ internal static partial class Headwear
             if (one is Weapon && two is Weapon && (weapon == one && old == two || weapon == two && old == one))
                 factor *= 1.60f;
         }
+
         s.Drawing = factor != 1;
         s.DrawSpeed = native;
         return native * factor;
     }
+
     internal static void EndDraw(Player? p)
     {
         if (Get(p) is not { Drawing: true } s)
@@ -533,6 +586,7 @@ internal static partial class Headwear
         if (p?.HandsController is Player.FirearmController f)
             f.FirearmsAnimator.SetAnimationSpeed(s.DrawSpeed);
     }
+
     internal static void SprintHands(Player? p, FirearmsAnimator animator, bool sprint)
     {
         if (Get(p) is not { } s)
@@ -544,6 +598,7 @@ internal static partial class Headwear
             RestoreSnap(s);
             return;
         }
+
         var factor = Factor(s, HatStat.SprintReady);
         if (!previous || factor == 1 || animator is null || Native.Get(animator, "Animator") is not { } raw)
             return;
@@ -555,6 +610,7 @@ internal static partial class Headwear
         s.SnapApplied = s.SnapSpeed * factor;
         animator.SetAnimationSpeed(s.SnapApplied);
     }
+
     private static void RestoreSnap(State s)
     {
         if (s.Snap is not { } animator)

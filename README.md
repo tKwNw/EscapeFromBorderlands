@@ -1,26 +1,27 @@
 # Escape From Borderlands — SPT 4.1.6
 
-**EFB 0.51.0 · Borderlands-inspired Legendary equipment for SPT.**
+**EFB 0.61.0 · Borderlands-inspired Legendary equipment for SPT.**
 
 ## Download and install
 
-[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.51.0-spt-4.1.6/EscapeFromBorderlands_0.51.0_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.51.0-spt-4.1.6/EscapeFromBorderlands_0.51.0_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.51.0-spt-4.1.6)
+[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.0-spt-4.1.6)
 
 For a fresh installation, close the game, launcher and server, then extract the installation ZIP into your **SPT game root**. The package installs:
 
 - Client: `BepInEx/plugins/EscapeFromBorderlands/EscapeFromBorderlands.Client.dll`
 - Server: `SPT_Runtime/user/mods/EscapeFromBorderlands/`
 
-**Updating an existing installation?** Use the Upgrade ZIP to keep your existing server and client settings. The full installation ZIP includes a default server config. Follow the [shared upgrade guide](https://github.com/tKwNw/EscapeFromBorderlands/blob/main/UPGRADING.md) to keep your settings. [Other supported SPT versions](https://github.com/tKwNw/EscapeFromBorderlands#download-and-install).
+**Updating an existing installation?** The upgrade ZIP omits the default server config; keep your existing server and BepInEx settings. The full ZIP includes `config/config.json` for a fresh installation. Follow the [shared upgrade guide](https://github.com/tKwNw/EscapeFromBorderlands/blob/main/UPGRADING.md) to keep your settings. [Other supported SPT versions](https://github.com/tKwNw/EscapeFromBorderlands#download-and-install).
 
 ## Latest changes
 
-- Added **27 Legendary eyewear designs**, each with a signature ability and four per-instance random bonuses.
-- Eyewear supports compatible bot combat effects while avoiding checks for player-only actions.
-- Grand Vizier fires an independently scattered extra shotgun volley, including additional Legendary projectiles, with a 30% shotgun damage penalty.
-- Added Director’s Cut readiness status and corrected Hot Work Permit grenade launch. Semtax no longer attaches to other grenades.
-- Retained the previous performance, raid-cleanup, container, grenade-icon, NVG and compatibility improvements.
-- Preserved Legendary IDs, existing rolls, settings and integrations. The collection now includes **1,641 Legendary designs**.
+- Added **106 Legendary body armor designs** across 39 base armors, with **10 possible bonus effects** and four compatible rolls per item.
+- Body armor abilities use **Ctrl+F** by default, independently configurable in F12 → Body armor. [Browse every armor and bonus](docs/body-armor/README.md).
+- Included the finalized armor balance, Black Diamond shield consumption and recharge fix, Two-Time Survivor bleed clearing, and White Scar carry-capacity display fix.
+- Clot Delivery grants 120 seconds of bleed immunity after treatment; Borrowed Pulse restores 20% of both maximum arm and leg stamina on its existing bleeding-target trigger.
+- Combined numeric recoil reductions stop at **99%**; explicitly designated no-recoil effects retain their exception.
+- Reduced repeated equipment checks, roll-text work, movement calculations and temporary allocations. Supported bot combat effects remain active; player-only armor signatures do not run on bots.
+- Preserved existing Legendary IDs, rolls, settings and integrations. The collection now includes **1,747 Legendary designs**.
 
 ## Legendary equipment
 
@@ -44,7 +45,8 @@ Legendary equipment counts as its vanilla base for objectives such as weapon kil
 | Headsets and earpieces | 39 | [Browse](docs/headsets/README.md) |
 | Headwear | 106 | [Browse](docs/headwear/README.md) |
 | Eyewear | 27 | [Browse](docs/eyewear/README.md) |
-| **Total** | **1,641** | |
+| Body armor | 106 | [Browse](docs/body-armor/README.md) |
+| **Total** | **1,747** | |
 
 [Browse the complete item catalog](docs/README.md) for the Legendary names and signature effects in this SPT version.
 

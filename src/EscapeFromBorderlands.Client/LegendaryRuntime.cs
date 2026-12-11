@@ -20,9 +20,9 @@ internal static partial class LegendaryRuntime
     private static readonly Dictionary<Shot, EffectApplication> ShotApplications = new();
     private static readonly Dictionary<(string Weapon, int FireIndex), EffectApplication> ShotApplicationsByKey = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> HeldWeaponsByPlayer = new(StringComparer.Ordinal);
-    [ThreadStatic] private static ShotScope? _shotScope;
+    [ThreadStatic]
+    private static ShotScope? _shotScope;
     private static int _scopeIndex;
-
     internal sealed class ShotScope
     {
         public Weapon Weapon = null!;
@@ -41,13 +41,28 @@ internal static partial class LegendaryRuntime
         _shotScope = null;
         // Commit after cartridge consumption but before EFT reads combat stats.
         var application = RegisterShot(weapon, ammo, profileId, --_scopeIndex, definition, remainingBeforeShot);
-        return _shotScope = new ShotScope { Weapon = weapon, Ammo = ammo, Application = application, Previous = previous };
+        var scope = RentScope();
+        scope.Weapon = weapon;
+        scope.Ammo = ammo;
+        scope.Application = application;
+        scope.Previous = previous;
+        return _shotScope = scope;
     }
 
     public static void EndShot(ShotScope? scope)
     {
-        if (scope is not null && ReferenceEquals(_shotScope, scope))
-            _shotScope = scope.Previous;
+        if (scope is null || !ReferenceEquals(_shotScope, scope))
+            return;
+        _shotScope = scope.Previous;
+        scope.Previous = null;
+        scope.Weapon = null!;
+        scope.Ammo = null!;
+        scope.Application = null!;
+        scope.Roll = null;
+        scope.RollItemId = null;
+        var spare = SpareScopes ??= new Stack<ShotScope>(4);
+        if (spare.Count < 8)
+            spare.Push(scope);
     }
 
     internal static RarityResolver.ShotRoll? ResolveShotRoll(Item weapon)
@@ -61,9 +76,7 @@ internal static partial class LegendaryRuntime
         return scope.Roll = RarityResolver.Resolve(weapon);
     }
 
-    public static bool ReplaceNaturalPellets(Ammo ammo) =>
-        ReferenceEquals(_shotScope?.Ammo, ammo) && _shotScope!.Application.ReplaceNaturalProjectiles;
-
+    public static bool ReplaceNaturalPellets(Ammo ammo) => ReferenceEquals(_shotScope?.Ammo, ammo) && _shotScope!.Application.ReplaceNaturalProjectiles;
     public static void SetShotCenter(Weapon weapon, Vector3 direction)
     {
         if (_shotScope?.Weapon == weapon)
@@ -71,13 +84,13 @@ internal static partial class LegendaryRuntime
     }
 
     public static int RemainingAmmo(Weapon weapon) => (weapon.GetCurrentMagazine()?.Count ?? 0) + weapon.ChamberAmmoCount;
-    public static int Capacity(Weapon weapon) => Math.Max(1,
-        (weapon.GetCurrentMagazine()?.MaxCount ?? weapon.GetMaxMagazineCount()) + weapon.Chambers.Length);
+    public static int Capacity(Weapon weapon) => Math.Max(1, (weapon.GetCurrentMagazine()?.MaxCount ?? weapon.GetMaxMagazineCount()) + weapon.Chambers.Length);
     public static int ShotCount(Weapon weapon)
     {
         lock (Sync)
             return States.TryGetValue(weapon.Id, out var state) ? state.TotalShots : 0;
     }
+
     public static int ReloadGeneration(Weapon weapon)
     {
         lock (Sync)
@@ -112,13 +125,7 @@ internal static partial class LegendaryRuntime
         }
     }
 
-    public static EffectApplication RegisterShot(
-        Weapon weapon,
-        Ammo ammo,
-        string playerProfileId,
-        int fireIndex,
-        VariantDefinition definition,
-        int? remainingBeforeShot = null)
+    public static EffectApplication RegisterShot(Weapon weapon, Ammo ammo, string playerProfileId, int fireIndex, VariantDefinition definition, int? remainingBeforeShot = null)
     {
         if (definition.EffectKind == "procedural")
         {
@@ -134,6 +141,7 @@ internal static partial class LegendaryRuntime
                 BeginVolleyOutcome(state, fireIndex);
                 return _shotScope.Application;
             }
+
             if (state.LastFireIndex == fireIndex && state.LastApplication is not null)
             {
                 return state.LastApplication;
@@ -148,7 +156,6 @@ internal static partial class LegendaryRuntime
             var remaining = remainingBeforeShot ?? remainingAfterShot + 1;
             var capacity = Math.Max(1, (magazine?.MaxCount ?? weapon.GetMaxMagazineCount()) + weapon.Chambers.Length);
             var reloaded = ObserveReloadBoundary(state, magazine?.Id ?? "internal", remainingAfterShot);
-
             var secondsSinceLastShot = state.LastShotTime < 0f ? float.MaxValue : now - state.LastShotTime;
             state.UninterruptedShots++;
             state.TotalShots++;
@@ -163,22 +170,13 @@ internal static partial class LegendaryRuntime
             {
                 state.TriggerHeldShots = 1;
             }
+
             if (state.ReloadMomentumAvailable && state.ShotsInMagazine > 1 && secondsSinceLastShot > 0.5f)
             {
                 state.ReloadMomentumAvailable = false;
             }
-            var context = new ShotContext(
-                now,
-                secondsSinceLastShot,
-                remaining,
-                capacity,
-                player,
-                ReadsSuppression(definition) && IsSuppressed(weapon),
-                ammo.InitialSpeed <= 343f,
-                definition.CaliberAverageVelocity > 0 && ammo.InitialSpeed > definition.CaliberAverageVelocity,
-                reloaded,
-                in state.Data);
 
+            var context = new ShotContext(now, secondsSinceLastShot, remaining, capacity, player, ReadsSuppression(definition) && IsSuppressed(weapon), ammo.InitialSpeed <= 343f, definition.CaliberAverageVelocity > 0 && ammo.InitialSpeed > definition.CaliberAverageVelocity, reloaded, in state.Data);
             if (context.IsMovingInput)
             {
                 state.MovingShotsInMagazine++;
@@ -189,37 +187,42 @@ internal static partial class LegendaryRuntime
                 state.LastShotFireMode = context.FireMode;
                 state.ShotsInCurrentFireMode = 0;
             }
+
             state.ShotsInCurrentFireMode++;
             state.ShotsSinceDraw++;
-
-            var application = new EffectApplication(definition,
-                BuildApplication(definition, ref state.Data, context, ammo.AmmoTemplate, ammo.StringTemplateId));
+            var application = new EffectApplication(definition, BuildApplication(definition, ref state.Data, context, ammo.AmmoTemplate, ammo.StringTemplateId));
             if (application.Active && definition.CustomEffect?.Trigger == "stationary_next_shot")
             {
                 state.StationaryEffectConsumed = true;
             }
+
             if (application.Active && definition.CustomEffect?.Trigger == "ads_seconds_next_shot")
             {
                 state.AdsEffectConsumed = true;
             }
+
             if (application.HasMechanicalEffect && (definition.SpecialId is "wave015_sight_picture" or "wave015_held_breath"))
             {
                 state.AdsEffectConsumed = true;
                 state.StationaryEffectConsumed = true;
             }
+
             if (definition.CustomEffect?.Trigger == "draw_next_shot" && state.DrawEffectArmed)
             {
                 state.DrawEffectArmed = false;
             }
+
             if ((definition.SpecialId is "zantetsuken" or "wave015_one_and_done") && state.DrawEffectArmed)
             {
                 state.DrawEffectArmed = false;
             }
+
             if (definition.SpecialId == "wave015_like_a_ghost" && context.RemainingAmmo <= 1 && !state.SmokeDeployedThisMagazine)
             {
                 state.SmokeDeployedThisMagazine = true;
                 AdvancedLegendaryActions.DeploySmoke(player, 20f, definition.ShortName, "gun-smoke:" + weapon.Id);
             }
+
             state.LastApplication = application;
             state.LastShotFrame = Time.frameCount;
             state.LastFireIndex = fireIndex;
@@ -261,6 +264,7 @@ internal static partial class LegendaryRuntime
                 state.PendingVolleys[shot.FireIndex] = volley;
                 ActiveVolleyStates.Add(state);
             }
+
             if (!bonusProjectile && shot.Weapon is Weapon weapon)
             {
                 ShotApplicationsByKey[ShotKey(weapon, shot.FireIndex)] = stored;
@@ -310,6 +314,7 @@ internal static partial class LegendaryRuntime
                     volley.TargetId = body.PlayerProfileID ?? string.Empty;
                     volley.BodyPart = BodyPartText.Of(body.BodyPartType);
                 }
+
                 state.PreviousMiss = false;
                 state.PreviousBodyHit = true;
                 state.PreviousSurfaceImpact = false;
@@ -320,6 +325,7 @@ internal static partial class LegendaryRuntime
                     state.ArmorHits++;
                     volley.ArmorCounted = true;
                 }
+
                 // Already inside Sync; retain the application across these
                 // state-only streak calculations instead of two nested locks.
                 ShotApplications.TryGetValue(shot, out var application);
@@ -328,6 +334,7 @@ internal static partial class LegendaryRuntime
                     changed |= !volley.CompoundHit;
                     volley.CompoundHit = true;
                 }
+
                 // Sibling pellets often repeat the same outcome. Preserve all
                 // per-impact flags/damage, but do not rescan unchanged history.
                 if (changed || !state.StreaksCurrent)
@@ -360,8 +367,7 @@ internal static partial class LegendaryRuntime
     {
         lock (Sync)
         {
-            if (!States.TryGetValue(weaponId, out var state) || !state.Volleys.TryGetValue(fireIndex, out var volley) ||
-                volley.Generation != state.ReloadGeneration || volley.AnyBodyHit || volley.Pending.Count > 0)
+            if (!States.TryGetValue(weaponId, out var state) || !state.Volleys.TryGetValue(fireIndex, out var volley) || volley.Generation != state.ReloadGeneration || volley.AnyBodyHit || volley.Pending.Count > 0)
                 return;
             volley.ResolvedMiss = true;
             state.PreviousMiss = true;
@@ -398,6 +404,7 @@ internal static partial class LegendaryRuntime
                             volley.Pending.Clear();
                             volley.CompletedTime = now - 1f;
                         }
+
                         if (!volley.Finalized && volley.Pending.Count == 0 && volley.CompletedTime >= 0f && now - volley.CompletedTime >= 0.05f)
                         {
                             volley.Finalized = true;
@@ -406,6 +413,7 @@ internal static partial class LegendaryRuntime
                             state.PendingVolleys.Remove(pair.Key);
                         }
                     }
+
                     PendingVolleyBuffer.Clear();
                     if (state.PendingVolleys.Count == 0)
                         ActiveVolleyStates.Remove(state);
@@ -431,13 +439,7 @@ internal static partial class LegendaryRuntime
         }
     }
 
-    public static void ApplyFleshHitEffects(
-        Weapon? weapon,
-        int fireIndex,
-        bool penetrated,
-        string targetProfileId,
-        string bodyPart,
-        ref float heavyBleedingDelta)
+    public static void ApplyFleshHitEffects(Weapon? weapon, int fireIndex, bool penetrated, string targetProfileId, string bodyPart, ref float heavyBleedingDelta)
     {
         if (weapon is null)
         {
@@ -451,6 +453,7 @@ internal static partial class LegendaryRuntime
             {
                 return;
             }
+
             var state = GetState(weapon.Id);
             var volley = BeginVolleyOutcome(state, fireIndex);
             if (volley.FleshCounted || volley.Generation != state.ReloadGeneration)
@@ -461,21 +464,17 @@ internal static partial class LegendaryRuntime
                 state.AmmoTransferFleshHits++;
                 if (state.AmmoTransferFleshHits % 3 == 0)
                 {
-                    AdvancedLegendaryActions.TransferMatchingRound(
-                        GetPlayer(state.PlayerProfileId),
-                        weapon,
-                        application.AmmoTemplateId);
+                    AdvancedLegendaryActions.TransferMatchingRound(GetPlayer(state.PlayerProfileId), weapon, application.AmmoTemplateId);
                 }
             }
 
-            var conditionalTargetMatches = string.IsNullOrEmpty(application.ConditionalTargetProfileId) ||
-                string.Equals(application.ConditionalTargetProfileId, targetProfileId, StringComparison.Ordinal);
-            var conditionalBodyPartMatches = string.IsNullOrEmpty(application.ConditionalBodyPart) ||
-                string.Equals(application.ConditionalBodyPart, bodyPart, StringComparison.Ordinal);
+            var conditionalTargetMatches = string.IsNullOrEmpty(application.ConditionalTargetProfileId) || string.Equals(application.ConditionalTargetProfileId, targetProfileId, StringComparison.Ordinal);
+            var conditionalBodyPartMatches = string.IsNullOrEmpty(application.ConditionalBodyPart) || string.Equals(application.ConditionalBodyPart, bodyPart, StringComparison.Ordinal);
             if (application.ForceHeavyBleedOnFleshHit && conditionalTargetMatches && conditionalBodyPartMatches)
             {
                 heavyBleedingDelta = 1f;
             }
+
             if (application.HeavyBleedEveryFleshHits > 0)
             {
                 state.FleshHitsInMagazine++;
@@ -517,12 +516,12 @@ internal static partial class LegendaryRuntime
                 HeldWeaponsByPlayer.TryRemove(profileId, out _);
             return;
         }
+
         HeldWeaponsByPlayer[profileId] = weaponId;
         var state = GetState(weaponId);
         state.PlayerProfileId = profileId;
         state.ShotsSinceDraw = 0;
-        if (definition.CustomEffect?.Trigger == "draw_next_shot" ||
-            definition.SpecialId is "zantetsuken" or "wave015_one_and_done")
+        if (definition.CustomEffect?.Trigger == "draw_next_shot" || definition.SpecialId is "zantetsuken" or "wave015_one_and_done")
             state.DrawEffectArmed = true;
     }
 
@@ -585,6 +584,7 @@ internal static partial class LegendaryRuntime
         RarityResolver.TryGetDefinition(weapon, out var definition);
         UpdateLiveState(player, weapon, definition);
     }
+
     internal static void UpdateLiveState(Player? player, Weapon? weapon, VariantDefinition? definition)
     {
         if (!ActorCapabilities.IsHuman(player))
@@ -614,9 +614,7 @@ internal static partial class LegendaryRuntime
     }
 
     public static float GetVelocityMultiplier(Weapon weapon) => GetLiveStats(weapon).VelocityMultiplier;
-    public static float GetReloadSpeedMultiplier(Weapon weapon) =>
-        ElephantGunRules.ReloadSpeed(weapon, GetLiveStats(weapon).ReloadSpeedMultiplier);
-
+    public static float GetReloadSpeedMultiplier(Weapon weapon) => ElephantGunRules.ReloadSpeed(weapon, GetLiveStats(weapon).ReloadSpeedMultiplier);
     private static WeaponLiveStats GetLiveStats(Weapon weapon)
     {
         // A prepared cartridge owns its application. Even a nested stat read
@@ -642,12 +640,10 @@ internal static partial class LegendaryRuntime
         // and real cartridges still maintain their own state at their boundaries.
         if (_shotScope?.Weapon != weapon && statsOnly && !MayChangeLiveStats(definition))
             return new EffectApplicationData();
-
         // Bots keep rolled stats and the committed cartridge application. They
         // do not build live conditional previews between shots.
         if (_shotScope?.Weapon != weapon && WeaponStatReadBatch.ResolveOwner(weapon)?.IsAI == true)
             return new EffectApplicationData();
-
         lock (Sync)
         {
             var state = GetState(weapon.Id);
@@ -677,6 +673,7 @@ internal static partial class LegendaryRuntime
                 preview.LastShotFireMode = mode;
                 preview.ShotsInCurrentFireMode = 0;
             }
+
             preview.ShotsInCurrentFireMode++;
             if (preview.MagazineCheckActive)
                 preview.ShotsSinceMagazineCheck++;
@@ -684,24 +681,11 @@ internal static partial class LegendaryRuntime
                 preview.MovingShotsInMagazine++;
             var currentAmmo = weapon.CurrentAmmoTemplate;
             var currentAmmoSpeed = currentAmmo?.InitialSpeed ?? float.MaxValue;
-            var context = new ShotContext(
-                now,
-                secondsSinceLastShot,
-                remaining,
-                capacity,
-                player,
-                ReadsSuppression(definition) && IsSuppressed(weapon),
-                currentAmmoSpeed <= 343f,
-                definition.CaliberAverageVelocity > 0 && currentAmmoSpeed > definition.CaliberAverageVelocity,
-                false,
-                in preview,
-                definition);
+            var context = new ShotContext(now, secondsSinceLastShot, remaining, capacity, player, ReadsSuppression(definition) && IsSuppressed(weapon), currentAmmoSpeed <= 343f, definition.CaliberAverageVelocity > 0 && currentAmmoSpeed > definition.CaliberAverageVelocity, false, in preview, definition);
             var application = BuildApplication(definition, ref preview, context, currentAmmo, string.Empty);
             if (definition.SpecialId == "warranty_void")
             {
-                application.StatModifiers = state.WarrantyFactoryTune
-                    ? new StatModifiers(recoilDelta: -0.35f)
-                    : new StatModifiers(fireRateMultiplier: 1.25f);
+                application.StatModifiers = state.WarrantyFactoryTune ? new StatModifiers(recoilDelta: -0.35f) : new StatModifiers(fireRateMultiplier: 1.25f);
                 application.Active = true;
             }
 
@@ -715,23 +699,16 @@ internal static partial class LegendaryRuntime
     {
         if (definition.CustomEffect is not null || !string.IsNullOrEmpty(definition.SpecialId))
             return true;
-        static bool Ordinary(int index) => index is not
-            (0 or 5 or 8 or 9 or 10 or 14 or 15 or 16 or 17 or 18 or 23 or 26 or 27 or 28 or 29 or 30 or 31 or 37 or 39 or 40);
+        static bool Ordinary(int index) => index is not (0 or 5 or 8 or 9 or 10 or 14 or 15 or 16 or 17 or 18 or 23 or 26 or 27 or 28 or 29 or 30 or 31 or 37 or 39 or 40);
         return definition.EffectKind switch
         {
-            "ordinary" => Ordinary(definition.PayoffIndex) ||
-                definition.TriggerIndex == 11 && definition.SecondaryPayoffIndex >= 0 && Ordinary(definition.SecondaryPayoffIndex),
+            "ordinary" => Ordinary(definition.PayoffIndex) || definition.TriggerIndex == 11 && definition.SecondaryPayoffIndex >= 0 && Ordinary(definition.SecondaryPayoffIndex),
             "meme" => definition.PayoffIndex is not (0 or 2 or 3 or 6 or 9 or 10 or 11 or 12),
             _ => true
         };
     }
 
-    private static EffectApplicationData BuildApplication(
-        VariantDefinition definition,
-        ref WeaponStateData state,
-        ShotContext context,
-        AmmoTemplate? ammo,
-        string ammoTemplateId)
+    private static EffectApplicationData BuildApplication(VariantDefinition definition, ref WeaponStateData state, ShotContext context, AmmoTemplate? ammo, string ammoTemplateId)
     {
         if (definition.CustomEffect is not null)
         {
@@ -753,9 +730,7 @@ internal static partial class LegendaryRuntime
             return BuildRocketApplication(definition);
         }
 
-        var active = definition.EffectKind == "meme"
-            ? EvaluateMemeTrigger(definition, ref state, context)
-            : EvaluateTrigger(definition, ref state, context);
+        var active = definition.EffectKind == "meme" ? EvaluateMemeTrigger(definition, ref state, context) : EvaluateTrigger(definition, ref state, context);
         if (!active)
         {
             state.PayoffRampStacks = 0;
@@ -764,18 +739,14 @@ internal static partial class LegendaryRuntime
 
         if (definition.EffectKind == "ordinary" && definition.PayoffIndex is 33 or 34)
         {
-            state.PayoffRampStacks = context.SecondsSinceLastShot <= 0.5f && state.LastApplication?.Active == true
-                ? state.PayoffRampStacks + 1
-                : 1;
+            state.PayoffRampStacks = context.SecondsSinceLastShot <= 0.5f && state.LastApplication?.Active == true ? state.PayoffRampStacks + 1 : 1;
         }
         else
         {
             state.PayoffRampStacks = 0;
         }
 
-        return definition.EffectKind == "meme"
-            ? BuildMemePayoff(definition)
-            : BuildOrdinaryPayoff(definition, ref state, context, ammo?.PenetrationPower ?? 0);
+        return definition.EffectKind == "meme" ? BuildMemePayoff(definition) : BuildOrdinaryPayoff(definition, ref state, context, ammo?.PenetrationPower ?? 0);
     }
 
     private static EffectApplicationData BuildCustomApplication(VariantDefinition definition, ref WeaponStateData state, ShotContext context)
@@ -823,6 +794,7 @@ internal static partial class LegendaryRuntime
         {
             triggerActive = false;
         }
+
         if (!triggerActive && custom.AlwaysRecoilDelta == 0f)
         {
             return new EffectApplicationData();
@@ -834,17 +806,20 @@ internal static partial class LegendaryRuntime
         {
             fireRateMultiplier = 1f + Math.Min(custom.FireRateMaxBonus, custom.FireRatePerShot * Math.Max(1, rampShots));
         }
+
         var recoilDelta = custom.AlwaysRecoilDelta + (triggerActive ? custom.RecoilDelta : 0f);
         if (triggerActive && custom.RecoilReductionPerShot > 0f)
         {
             recoilDelta -= Math.Min(custom.RecoilReductionMax, custom.RecoilReductionPerShot * Math.Max(1, rampShots));
         }
+
         var doubleSeal = triggerActive && Headwear.Seal(definition.TemplateId) && Headwear.Is(context.Owner, "HW030-1");
         if (doubleSeal)
         {
             fireRateMultiplier = 1f + 2f * (fireRateMultiplier - 1f);
             recoilDelta = Math.Max(-.90f, 2f * recoilDelta);
         }
+
         return new EffectApplicationData()
         {
             Active = true,
@@ -865,23 +840,18 @@ internal static partial class LegendaryRuntime
             ExplosionDamageFactor = triggerActive ? custom.ExplosionDamageFactor : 0f,
             ExplosionRadius = triggerActive ? custom.ExplosionRadius : 0f,
             ReloadSpeedMultiplier = triggerActive ? custom.ReloadSpeedMultiplier : 1f,
-            StatModifiers = new StatModifiers(
-                recoilDelta: recoilDelta,
-                ergonomicsDelta: triggerActive ? custom.ErgonomicsDelta : 0f,
-                accuracyDelta: triggerActive ? custom.AccuracyDelta : 0f,
-                fireRateMultiplier: fireRateMultiplier),
+            StatModifiers = new StatModifiers(recoilDelta: recoilDelta, ergonomicsDelta: triggerActive ? custom.ErgonomicsDelta : 0f, accuracyDelta: triggerActive ? custom.AccuracyDelta : 0f, fireRateMultiplier: fireRateMultiplier),
         };
     }
 
-    private static EffectApplicationData BuildSpecialApplication(
-        VariantDefinition definition,
-        ref WeaponStateData state,
-        ShotContext context,
-        AmmoTemplate? ammo,
-        string ammoTemplateId)
+    private static EffectApplicationData BuildSpecialApplication(VariantDefinition definition, ref WeaponStateData state, ShotContext context, AmmoTemplate? ammo, string ammoTemplateId)
     {
         var ammoPenetration = ammo?.PenetrationPower ?? 0;
-        var application = new EffectApplicationData() { Active = true, SpecialId = definition.SpecialId };
+        var application = new EffectApplicationData()
+        {
+            Active = true,
+            SpecialId = definition.SpecialId
+        };
         switch (definition.SpecialId)
         {
             case "elephant_gun" when ElephantGunRules.IsSlug(ammo):
@@ -907,6 +877,7 @@ internal static partial class LegendaryRuntime
                     application.ProjectileCount = 2;
                     application.ProjectileDamageMultiplier = 1f;
                 }
+
                 break;
             case "kabans_kabab":
                 application.StatModifiers = new StatModifiers(recoilDelta: -0.50f, fireRateMultiplier: 1.50f);
@@ -915,6 +886,7 @@ internal static partial class LegendaryRuntime
                     application.ExplosionDamageFactor = 0.10f;
                     application.ExplosionRadius = 1.5f;
                 }
+
                 break;
             case "zantetsuken":
                 application.StatModifiers = new StatModifiers(recoilDelta: 1f);
@@ -923,6 +895,7 @@ internal static partial class LegendaryRuntime
                     application.DamageMultiplier = 5f;
                     application.VelocityMultiplier = 3f;
                 }
+
                 break;
             case "bunker_buster":
                 application.DamageMultiplier = 1.50f;
@@ -1073,7 +1046,6 @@ internal static partial class LegendaryRuntime
             case "ak74n_chamber_penetration" when state.ChamberBuffActive:
                 application.PenetrationMultiplier = 1.40f;
                 break;
-
             case "wave015_spit_it_out" when state.TriggerHeldShots is >= 1 and <= 5:
                 application.StatModifiers = new StatModifiers(fireRateMultiplier: 1.80f);
                 break;
@@ -1108,8 +1080,7 @@ internal static partial class LegendaryRuntime
                 application.CenterBonusOnShell = true;
                 break;
             case "wave015_pinpoint" when (ammo?.ProjectileCount ?? 1) > 1:
-                application.StatModifiers = new StatModifiers(
-                    accuracyDelta: -Math.Min(0.80f, state.TriggerHeldShots * 0.20f));
+                application.StatModifiers = new StatModifiers(accuracyDelta: -Math.Min(0.80f, state.TriggerHeldShots * 0.20f));
                 break;
             case "wave015_buckslugs" when (ammo?.ProjectileCount ?? 1) > 1 && state.ShotsInMagazine % 2 == 1:
                 application.PenetrationMultiplier = 1.50f;
@@ -1125,8 +1096,7 @@ internal static partial class LegendaryRuntime
                 application.StatModifiers = new StatModifiers(recoilDelta: 3f, accuracyDelta: 0.90f);
                 break;
             case "wave015_running_start" when context.IsMovingInput && state.TriggerHeldShots > 5:
-                application.StatModifiers = new StatModifiers(
-                    fireRateMultiplier: 1f + Math.Min(0.42f, (state.TriggerHeldShots - 5) * 0.06f));
+                application.StatModifiers = new StatModifiers(fireRateMultiplier: 1f + Math.Min(0.42f, (state.TriggerHeldShots - 5) * 0.06f));
                 break;
             case "wave015_fifth_beat" when state.TriggerHeldShots > 0 && state.TriggerHeldShots % 5 == 0:
                 application.DamageMultiplier = 2.25f;
@@ -1174,6 +1144,7 @@ internal static partial class LegendaryRuntime
                     application.ExplosionDamageFactor = 0.10f;
                     application.ExplosionRadius = 1.25f;
                 }
+
                 break;
             case "wave015_runaway" when state.TriggerHeldShots >= 5:
                 application.DamageMultiplier = 1.25f;
@@ -1190,8 +1161,7 @@ internal static partial class LegendaryRuntime
                 application.ForceHeavyBleedOnFleshHit = true;
                 break;
             case "wave015_walking_fire" when context.IsMovingInput && state.TriggerHeldShots > 5:
-                application.StatModifiers = new StatModifiers(
-                    accuracyDelta: -Math.Min(0.70f, (state.TriggerHeldShots - 5) * 0.10f));
+                application.StatModifiers = new StatModifiers(accuracyDelta: -Math.Min(0.70f, (state.TriggerHeldShots - 5) * 0.10f));
                 break;
             case "wave015_tenth_man" when state.ShotsInMagazine % 10 == 0:
                 application.ProjectileCount = 5;
@@ -1244,6 +1214,7 @@ internal static partial class LegendaryRuntime
                     application.ExplosionDamageFactor = 0.10f;
                     application.ExplosionRadius = 1.5f;
                 }
+
                 break;
             case "wave015_pocket_cannon" when context.RemainingAmmo <= 1:
                 application.ProjectileCount = 4;
@@ -1263,15 +1234,11 @@ internal static partial class LegendaryRuntime
                 break;
         }
 
-        application.Active = application.HasMechanicalEffect ||
-            definition.SpecialId.StartsWith("wave015_", StringComparison.Ordinal) ||
-            definition.SpecialId is "compound_interest" or "full_send" or "warranty_void" or "budget_king";
+        application.Active = application.HasMechanicalEffect || definition.SpecialId.StartsWith("wave015_", StringComparison.Ordinal) || definition.SpecialId is "compound_interest" or "full_send" or "warranty_void" or "budget_king";
         return application;
     }
 
-    private static bool IsFireMode(ShotContext context, string mode) =>
-        string.Equals(context.FireMode, mode, StringComparison.OrdinalIgnoreCase);
-
+    private static bool IsFireMode(ShotContext context, string mode) => string.Equals(context.FireMode, mode, StringComparison.OrdinalIgnoreCase);
     private static bool EvaluateTrigger(VariantDefinition definition, ref WeaponStateData state, ShotContext context)
     {
         var key = definition.RuntimeKey;
@@ -1392,12 +1359,13 @@ internal static partial class LegendaryRuntime
 
     private static EffectApplicationData BuildOrdinaryPayoff(VariantDefinition d, ref WeaponStateData state, ShotContext c, int ammoPenetration)
     {
-        var a = new EffectApplicationData() { Active = true };
+        var a = new EffectApplicationData()
+        {
+            Active = true
+        };
         var useSecondaryPayoff = d.TriggerIndex == 11 && d.SecondaryPayoffIndex >= 0 && state.ShotsInMagazine % 2 == 0;
         var k = useSecondaryPayoff ? d.RuntimeKey + "-secondary" : d.RuntimeKey;
-        var payoffIndex = useSecondaryPayoff
-            ? d.SecondaryPayoffIndex
-            : d.PayoffIndex;
+        var payoffIndex = useSecondaryPayoff ? d.SecondaryPayoffIndex : d.PayoffIndex;
         float Percent(string key, int min, int max) => d.StepNumber(key, min, max) / 100f;
         switch (payoffIndex)
         {
@@ -1586,12 +1554,16 @@ internal static partial class LegendaryRuntime
             a.DamageMultiplier *= 2.5f;
             a.PenetrationMultiplier *= 1.40f;
         }
+
         return a;
     }
 
     private static EffectApplicationData BuildMemePayoff(VariantDefinition d)
     {
-        var a = new EffectApplicationData() { Active = true };
+        var a = new EffectApplicationData()
+        {
+            Active = true
+        };
         switch (d.PayoffIndex)
         {
             case 0:
@@ -1642,6 +1614,7 @@ internal static partial class LegendaryRuntime
                 a.ArmorDamageMultiplier = 1.50f;
                 break;
         }
+
         return a;
     }
 
@@ -1650,7 +1623,10 @@ internal static partial class LegendaryRuntime
         var active = d.EffectKind == "launcher_meme" || EvaluateLauncherTrigger(d, ref state, context);
         if (!active)
             return new EffectApplicationData();
-        var a = new EffectApplicationData() { Active = true };
+        var a = new EffectApplicationData()
+        {
+            Active = true
+        };
         var payoff = d.PayoffIndex;
         switch (payoff)
         {
@@ -1684,6 +1660,7 @@ internal static partial class LegendaryRuntime
                 a.ArmorDamageMultiplier = 1.70f;
                 break;
         }
+
         return a;
     }
 
@@ -1725,7 +1702,10 @@ internal static partial class LegendaryRuntime
 
     private static EffectApplicationData BuildRocketApplication(VariantDefinition d)
     {
-        var a = new EffectApplicationData() { Active = true };
+        var a = new EffectApplicationData()
+        {
+            Active = true
+        };
         switch (d.PayoffIndex)
         {
             case 0:
@@ -1762,6 +1742,7 @@ internal static partial class LegendaryRuntime
                 a.DamageMultiplier = 1.30f;
                 break;
         }
+
         return a;
     }
 
@@ -1786,6 +1767,7 @@ internal static partial class LegendaryRuntime
                 state.LastAimEndTime = now;
                 state.AdsEffectConsumed = false;
             }
+
             state.LastAiming = aiming;
         }
 
@@ -1822,6 +1804,7 @@ internal static partial class LegendaryRuntime
             {
                 state.StanceChanged = true;
             }
+
             state.LastPose = pose;
         }
 
@@ -1834,6 +1817,7 @@ internal static partial class LegendaryRuntime
                 if (state.SelectorChanges >= 2)
                     state.SelectorBuffActive = true;
             }
+
             state.LastFireMode = fireMode;
         }
 
@@ -1844,6 +1828,7 @@ internal static partial class LegendaryRuntime
             state.UninterruptedShots = 0;
             state.FullSendStacks = 0;
         }
+
         state.LastTriggerPressed = triggerPressed;
     }
 
@@ -1854,11 +1839,7 @@ internal static partial class LegendaryRuntime
     }
 
     // Avoid walking attachments for signatures whose rules never read this.
-    private static bool ReadsSuppression(VariantDefinition definition) =>
-        definition.CustomEffect is { } custom ? custom.Trigger is "suppressed" or "unsuppressed" :
-        !string.IsNullOrEmpty(definition.SpecialId) ? definition.SpecialId is "frankenstein" or "redacted" or "ak74n_suppressed_ergo" :
-        definition.TriggerIndex is 28 or 29;
-
+    private static bool ReadsSuppression(VariantDefinition definition) => definition.CustomEffect is { } custom ? custom.Trigger is "suppressed" or "unsuppressed" : !string.IsNullOrEmpty(definition.SpecialId) ? definition.SpecialId is "frankenstein" or "redacted" or "ak74n_suppressed_ergo" : definition.TriggerIndex is 28 or 29;
     private static bool IsSuppressed(Weapon weapon) => weapon.Mods.Any(mod => mod is Silencer);
     private static bool IsLimb(string bodyPart) => bodyPart.IndexOf("Arm", StringComparison.OrdinalIgnoreCase) >= 0 || bodyPart.IndexOf("Leg", StringComparison.OrdinalIgnoreCase) >= 0;
     private sealed class VolleyOutcome
@@ -1884,11 +1865,17 @@ internal static partial class LegendaryRuntime
         if (!state.Volleys.TryGetValue(fireIndex, out var volley))
         {
             state.StreaksCurrent = false;
-            volley = new VolleyOutcome { Sequence = state.TotalShots, Generation = state.ReloadGeneration, CreatedTime = Time.time };
+            volley = new VolleyOutcome
+            {
+                Sequence = state.TotalShots,
+                Generation = state.ReloadGeneration,
+                CreatedTime = Time.time
+            };
             state.Volleys[fireIndex] = volley;
             state.PendingVolleys[fireIndex] = volley;
             ActiveVolleyStates.Add(state);
         }
+
         return volley;
     }
 
@@ -1920,6 +1907,7 @@ internal static partial class LegendaryRuntime
                 last = entry.Sequence;
                 OrderedOutcomes.Add((entry, OrderedOutcomes.Count));
             }
+
             if (needsSort)
                 OrderedOutcomes.Sort(CompareOutcomes);
             foreach (var entry in OrderedOutcomes)
@@ -1948,6 +1936,7 @@ internal static partial class LegendaryRuntime
         {
             OrderedOutcomes.Clear();
         }
+
         state.StreaksCurrent = true;
     }
 
@@ -1964,8 +1953,7 @@ internal static partial class LegendaryRuntime
     {
         var magazine = weapon.GetCurrentMagazine();
         var magazineId = magazine?.Id ?? "internal";
-        if (state.LastRemainingAmmo >= 0 && state.MagazineId.Length != 0 &&
-            string.Equals(state.MagazineId, magazineId, StringComparison.Ordinal))
+        if (state.LastRemainingAmmo >= 0 && state.MagazineId.Length != 0 && string.Equals(state.MagazineId, magazineId, StringComparison.Ordinal))
             return false;
         return ObserveReloadBoundary(state, magazineId, (magazine?.Count ?? 0) + weapon.ChamberAmmoCount);
     }
@@ -2054,14 +2042,17 @@ internal static partial class LegendaryRuntime
     {
         if (!States.TryGetValue(instanceId, out var state))
         {
-            state = new WeaponState { WeaponId = instanceId };
+            state = new WeaponState
+            {
+                WeaponId = instanceId
+            };
             States[instanceId] = state;
         }
+
         return state;
     }
 
     private static (string, int) ShotKey(Weapon weapon, int fireIndex) => (weapon.Id, fireIndex);
-
     private sealed class WeaponState
     {
         internal bool StreaksCurrent;
@@ -2361,6 +2352,7 @@ internal static partial class LegendaryRuntime
         public WeaponStateData()
         {
         }
+
         public string WeaponId { get; set; } = string.Empty;
         public string MagazineId { get; set; } = string.Empty;
         public int LastFireIndex { get; set; } = int.MinValue;
@@ -2706,6 +2698,10 @@ internal static partial class LegendaryRuntime
             get;
         }
     }
+
+    [ThreadStatic]
+    private static Stack<ShotScope>? SpareScopes;
+    private static ShotScope RentScope() => SpareScopes is { Count: > 0 } spare ? spare.Pop() : new ShotScope();
 }
 
 internal struct EffectApplicationData
@@ -2713,6 +2709,7 @@ internal struct EffectApplicationData
     public EffectApplicationData()
     {
     }
+
     public bool Active
     {
         get; set;
@@ -2793,25 +2790,23 @@ internal struct EffectApplicationData
     {
         get; set;
     }
-    public bool HasMechanicalEffect => DamageMultiplier != 1f || HeadDamageMultiplier != 1f || BodyDamageMultiplier != 1f ||
-        VelocityMultiplier != 1f || PenetrationMultiplier != 1f ||
-        ArmorDamageMultiplier != 1f || RicochetChanceBonus != 0f || FragmentationChanceBonus != 0f ||
-        ExplosionDamageFactor > 0f || ProjectileCount > 1 || SurfaceRetentionBonus > 0f ||
-        LimbDamageMultiplier != 1f || ReloadSpeedMultiplier != 1f || HeavyBleedEveryFleshHits > 0 ||
-        ForceHeavyBleedOnFleshHit || !string.IsNullOrEmpty(AmmoTemplateId) ||
-        ConditionalDamageMultiplier != 1f || StatModifiers.HasAny;
+    public bool HasMechanicalEffect => DamageMultiplier != 1f || HeadDamageMultiplier != 1f || BodyDamageMultiplier != 1f || VelocityMultiplier != 1f || PenetrationMultiplier != 1f || ArmorDamageMultiplier != 1f || RicochetChanceBonus != 0f || FragmentationChanceBonus != 0f || ExplosionDamageFactor > 0f || ProjectileCount > 1 || SurfaceRetentionBonus > 0f || LimbDamageMultiplier != 1f || ReloadSpeedMultiplier != 1f || HeavyBleedEveryFleshHits > 0 || ForceHeavyBleedOnFleshHit || !string.IsNullOrEmpty(AmmoTemplateId) || ConditionalDamageMultiplier != 1f || StatModifiers.HasAny;
 }
 
 internal sealed class EffectApplication
 {
     public static readonly EffectApplication Empty = new(null);
     private EffectApplicationData _data;
-    public EffectApplication(VariantDefinition? definition) : this(definition, new EffectApplicationData()) { }
+    public EffectApplication(VariantDefinition? definition) : this(definition, new EffectApplicationData())
+    {
+    }
+
     internal EffectApplication(VariantDefinition? definition, EffectApplicationData data)
     {
         Definition = definition;
         _data = data;
     }
+
     internal ref readonly EffectApplicationData Data => ref _data;
     public VariantDefinition? Definition
     {
@@ -2963,6 +2958,7 @@ internal sealed class EffectApplication
     }
     public bool HasAnyEffect => Active && (Definition is not null);
     public bool HasMechanicalEffect => _data.HasMechanicalEffect;
+
     public EffectApplication AsBonusProjectile()
     {
         var copy = (EffectApplication)MemberwiseClone();
@@ -2994,6 +2990,7 @@ internal readonly struct StatModifiers
         FireRateMultiplier = fireRateMultiplier;
         VelocityMultiplier = velocityMultiplier;
     }
+
     public float RecoilDelta
     {
         get;
@@ -3016,6 +3013,5 @@ internal readonly struct StatModifiers
     }
     public float EffectiveFireRateMultiplier => FireRateMultiplier == 0f ? 1f : FireRateMultiplier;
     public float EffectiveVelocityMultiplier => VelocityMultiplier == 0f ? 1f : VelocityMultiplier;
-    public bool HasAny => RecoilDelta != 0f || ErgonomicsDelta != 0f || AccuracyDelta != 0f ||
-        (FireRateMultiplier != 0f && FireRateMultiplier != 1f) || (VelocityMultiplier != 0f && VelocityMultiplier != 1f);
+    public bool HasAny => RecoilDelta != 0f || ErgonomicsDelta != 0f || AccuracyDelta != 0f || (FireRateMultiplier != 0f && FireRateMultiplier != 1f) || (VelocityMultiplier != 0f && VelocityMultiplier != 1f);
 }

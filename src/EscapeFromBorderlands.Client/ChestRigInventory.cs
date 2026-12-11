@@ -203,6 +203,7 @@ internal static class ChestRigInventory
             return;
         var s = ChestRigRuntime.Get(p);
         if (s?.Key == "TR22-1" && external && BackpackNative.Barter(source) && Carried(s).Any(i => i.Id == received.Id) && s.Ready)
+
         {
             s.Arm("loot", 8f);
             s.Cooldown(30f);

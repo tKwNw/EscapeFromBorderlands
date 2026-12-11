@@ -132,6 +132,7 @@ internal static class WeaponStatReadBatch
     internal static bool TryRigStats(Weapon weapon, ChestRigRuntime.State rig, out ChestRigRuntime.StatFactors stats)
     {
         if (IsReading(weapon) && ReferenceEquals(rig, _current.Rig) && _current.RigStats is { } cached)
+
         {
             stats = cached;
             return true;

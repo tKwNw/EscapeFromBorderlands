@@ -16,6 +16,7 @@ internal static class BackpackInventoryAccess
         var bag = inventory.Inventory?.Equipment?.GetSlot(EquipmentSlot.Backpack)?.ContainedItem;
         return bag is not null && RarityResolver.TryGetDefinition(bag, out var definition) ? definition.BackpackEffect?.Key : null;
     }
+
     internal static void Grenades(InventoryController inventory, IList<ThrowWeap> destination, Predicate<ThrowWeap>? predicate)
     {
         // This adapter is called only inside the native grenade-key handler,
@@ -29,10 +30,9 @@ internal static class BackpackInventoryAccess
             Add(inventory, destination, predicate);
         ReusableGrenadeRuntime.Select(inventory, destination);
     }
-    internal static void Magazines(InventoryController inventory, IList<Magazine> destination, Predicate<Magazine>? predicate) =>
-        Magazines(inventory, destination, predicate, false);
-    internal static void BotMagazines(InventoryController inventory, IList<Magazine> destination, Predicate<Magazine>? predicate) =>
-        Magazines(inventory, destination, predicate, true);
+
+    internal static void Magazines(InventoryController inventory, IList<Magazine> destination, Predicate<Magazine>? predicate) => Magazines(inventory, destination, predicate, false);
+    internal static void BotMagazines(InventoryController inventory, IList<Magazine> destination, Predicate<Magazine>? predicate) => Magazines(inventory, destination, predicate, true);
     private static void Magazines(InventoryController inventory, IList<Magazine> destination, Predicate<Magazine>? predicate, bool bot)
     {
         // Preserve Uia's separate player/bot reload search behavior.
@@ -41,15 +41,32 @@ internal static class BackpackInventoryAccess
             return;
         Add(inventory, destination, predicate);
     }
-    private static void Add<T>(InventoryController inventory, IList<T> destination, Predicate<T>? predicate) where T : Item
+
+    private static void Add<T>(InventoryController inventory, IList<T> destination, Predicate<T>? predicate)
+        where T : Item
     {
         var bag = inventory.Inventory.Equipment.GetSlot(EquipmentSlot.Backpack).ContainedItem;
         if (bag is null)
             return;
-        foreach (var item in bag.GetAllItems().OfType<T>())
-            if ((predicate is null || predicate(item)) && !destination.Any(existing => existing.Id == item.Id))
+        foreach (var entry in bag.GetAllItems())
+        {
+            if (entry is not T item || predicate is not null && !predicate(item))
+                continue;
+            // Keep reads after the foreign predicate. It may mutate IDs or the
+            // destination; a persistent/set snapshot would change that contract.
+            var found = false;
+            foreach (var existing in destination)
+                if (existing.Id == item.Id)
+                {
+                    found = true;
+                    break;
+                }
+
+            if (!found)
                 destination.Add(item);
+        }
     }
+
     internal static float MagazineTime(InventoryController inventory, float seconds) => WornKey(inventory) == "BP38-2" ? seconds * .5f : seconds;
 }
 
@@ -60,36 +77,32 @@ internal static class BackpackInventoryAccess
 [HarmonyAfter("com.cj.useFromAnywhere.inventory-queries")]
 internal static class BackpackConcreteInventorySearchPatch
 {
-    private static IEnumerable<MethodBase> TargetMethods() => new[] {
+    private static IEnumerable<MethodBase> TargetMethods() => new[]
+    {
         AccessTools.Method(typeof(EFT.PlayerInputTranslator), "vmethod_1"),
-        AccessTools.Method(typeof(EFT.FirearmHandsInputTranslator), "ReloadExternalMagazine") };
+        AccessTools.Method(typeof(EFT.FirearmHandsInputTranslator), "ReloadExternalMagazine")
+    };
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions, MethodBase original)
     {
         var replacements = 0;
         foreach (var instruction in instructions)
         {
-            if ((instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt) &&
-                instruction.operand is MethodInfo method && method.IsGenericMethod &&
-                (method.Name == "GetReachableItemsOfTypeNonAlloc" && method.DeclaringType == typeof(InventoryController) ||
-                 UseItemsAnywhereCompatibility.IsCollector(method)))
+            if ((instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt) && instruction.operand is MethodInfo method && method.IsGenericMethod && (method.Name == "GetReachableItemsOfTypeNonAlloc" && method.DeclaringType == typeof(InventoryController) || UseItemsAnywhereCompatibility.IsCollector(method)))
             {
                 var item = method.GetGenericArguments()[0];
-                var adapter = item == typeof(ThrowWeap) ? nameof(BackpackInventoryAccess.Grenades) :
-                    item == typeof(Magazine) ?
-                        (original.DeclaringType == typeof(BotReload) ? nameof(BackpackInventoryAccess.BotMagazines) : nameof(BackpackInventoryAccess.Magazines)) : null;
+                var adapter = item == typeof(ThrowWeap) ? nameof(BackpackInventoryAccess.Grenades) : item == typeof(Magazine) ? (original.DeclaringType == typeof(BotReload) ? nameof(BackpackInventoryAccess.BotMagazines) : nameof(BackpackInventoryAccess.Magazines)) : null;
                 if (adapter is not null)
                 {
                     instruction.opcode = OpCodes.Call;
                     // Explicit signature resolves the overload of Magazines.
-                    instruction.operand = AccessTools.Method(typeof(BackpackInventoryAccess), adapter,
-                        new[] { typeof(InventoryController),
-                                item == typeof(ThrowWeap) ? typeof(IList<ThrowWeap>) : typeof(IList<Magazine>),
-                                item == typeof(ThrowWeap) ? typeof(Predicate<ThrowWeap>) : typeof(Predicate<Magazine>) });
+                    instruction.operand = AccessTools.Method(typeof(BackpackInventoryAccess), adapter, new[] { typeof(InventoryController), item == typeof(ThrowWeap) ? typeof(IList<ThrowWeap>) : typeof(IList<Magazine>), item == typeof(ThrowWeap) ? typeof(Predicate<ThrowWeap>) : typeof(Predicate<Magazine>) });
                     replacements++;
                 }
             }
+
             yield return instruction;
         }
+
         if (replacements != 1)
             throw new InvalidOperationException($"Expected one typed inventory search in {original.DeclaringType?.Name}.{original.Name}, found {replacements}.");
     }

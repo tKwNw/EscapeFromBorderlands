@@ -69,6 +69,7 @@ internal static class EyewearDamageSources
         InTick = InNative = false;
     }
     internal static NativeScope BeginNative(float factor)
+
     {
         var old = new NativeScope(NativeFactor, InNative);
         NativeFactor = factor;
@@ -225,6 +226,7 @@ internal static class EyewearBleedTickPatch
         EyewearDamageSources.TickFactor = EyewearDamageSources.Factor(__instance);
     }
     private static Exception? Finalizer((float Factor, bool Active, int Generation) __state, Exception? __exception)
+
     {
         if (__state.Generation == EyewearDamageSources.Generation)
         {

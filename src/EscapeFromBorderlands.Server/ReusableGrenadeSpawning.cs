@@ -24,6 +24,7 @@ internal static class ReusableGrenadeSpawning
         Installed = true;
     }
     internal static void SelectMode(RarityConfiguration config, bool apbs)
+
     {
         Configuration = config;
         PmcMethod = apbs ? "apbs" : "standalone";
@@ -44,7 +45,6 @@ internal static class ReusableGrenadeSpawning
     {
         if (lootType != "GrenadeItems")
             return;
-        var pool = Policy.Pool(__result.ToDictionary(p => p.Key.ToString(), p => p.Value, StringComparer.Ordinal), Configuration, PmcMethod, botRole, isPmc);
-        __result = pool.ToDictionary(p => new MongoId(p.Key), p => p.Value);
+        __result = Policy.NativePool(__result, Configuration, PmcMethod, botRole, isPmc);
     }
 }

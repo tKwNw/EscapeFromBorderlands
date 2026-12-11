@@ -17,6 +17,24 @@ namespace EscapeFromBorderlands.Client;
 internal static class EyewearLegDrain
 {
     private static readonly Dictionary<Stamina, Eyewear.State> Active = new();
+    private static readonly Dictionary<Stamina, BodyArmor.State> Armor = new();
+    internal static void ArmorEquipped(BodyArmor.State s)
+    {
+        if (!s.Human || s.Effect != EscapeFromBorderlands.Shared.ArmorEffect.AdrenalineJunkie)
+            return;
+        Armor[s.Player.Physical.Stamina] = s;
+        Armor[s.Player.Physical.HandsStamina] = s;
+        Count = Active.Count + Armor.Count;
+    }
+    internal static void ArmorRemoved(BodyArmor.State s)
+    {
+        if (s.Player.Physical is { } p)
+        {
+            Armor.Remove(p.Stamina);
+            Armor.Remove(p.HandsStamina);
+        }
+        Count = Active.Count + Armor.Count;
+    }
     private static int Count;
     private static readonly FieldInfo Labels = typeof(CodeInstruction).GetField("labels")!;
     private static void LabelOn(CodeInstruction code, Label label) => ((IList)Labels.GetValue(code)!).Add(label);
@@ -25,27 +43,31 @@ internal static class EyewearLegDrain
         if (!s.Human || s.Key != "EW030" || s.Player.Physical?.Stamina is not { } leg)
             return;
         Active[leg] = s;
-        Count = Active.Count;
+        Count = Active.Count + Armor.Count;
     }
     internal static void Forget(Eyewear.State s)
+
     {
         if (s.Player.Physical?.Stamina is { } leg)
             Active.Remove(leg);
-        Count = Active.Count;
+        Count = Active.Count + Armor.Count;
     }
     internal static void Reset()
     {
         Active.Clear();
+        Armor.Clear();
         Count = 0;
     }
     private static bool Enabled(Stamina stamina)
     {
+        if (Armor.TryGetValue(stamina, out var armor) && BodyArmor.Get(armor.Player) == armor && BodyArmor.Health(armor) < .4f)
+            return true;
         if (!Active.TryGetValue(stamina, out var s))
             return false;
         if (Time.time < s.Second && Eyewear.Get(s.Player) == s)
             return true;
         Active.Remove(stamina);
-        Count = Active.Count;
+        Count = Active.Count + Armor.Count;
         return false;
     }
     private static IEnumerable<MethodBase> TargetMethods() => new[]

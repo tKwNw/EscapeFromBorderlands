@@ -483,6 +483,7 @@ internal static class HatExplosion
     private static void Prefix(Grenade grenade, Item originalWeaponItem, ref IExplosiveItem grenadeItem, out (string?, bool) __state) =>
         __state = Headwear.BeginExplosion(grenade, originalWeaponItem, ref grenadeItem);
     private static Exception? Finalizer((string?, bool) __state, Exception? __exception)
+
     {
         Headwear.EndExplosion(__state);
         return __exception;

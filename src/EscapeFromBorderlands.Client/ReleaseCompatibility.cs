@@ -148,3 +148,14 @@ internal static class HeadwearDiagnostics
         _ = Headwear.Get(Headwear.Local);
     }
 }
+
+internal static class WeaponStatSpikeTrace
+{
+    [Conditional("EFB_PERFORMANCE_DIAGNOSTICS")]
+    internal static void ObserveFrame()
+    {
+    }
+    internal static void Reset()
+    {
+    }
+}

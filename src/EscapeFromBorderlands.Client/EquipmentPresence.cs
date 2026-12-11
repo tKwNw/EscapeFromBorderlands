@@ -11,7 +11,7 @@ namespace EscapeFromBorderlands.Client;
 internal enum GearKind
 {
     None = 0, Backpack = 1, Rig = 2, Earpiece = 4, Headwear = 8, Melee = 16,
-    Gear = Backpack | Rig | Earpiece | Headwear, Audio = Earpiece | Headwear
+    BodyArmor = 32, Gear = Backpack | Rig | Earpiece | Headwear | BodyArmor, Audio = Earpiece | Headwear | BodyArmor
 }
 
 // Cache absence as well as presence. Native inventory events refresh immediately;
@@ -69,6 +69,7 @@ internal static class EquipmentPresence
             ReadingEpoch = EntryEpoch;
         }
         public void Dispose()
+
         {
             if (Active)
             {
@@ -181,7 +182,7 @@ internal static class EquipmentPresence
         }
         var gear = player.InventoryController.Inventory.Equipment;
         Eyewear.Observe(player);
-        var kind = GearKind.None;
+        var kind = BodyArmor.Observe(player) is not null ? GearKind.BodyArmor : GearKind.None;
         if (entry.Bag.Read(gear.GetSlot(EquipmentSlot.Backpack)?.ContainedItem)?.BackpackEffect is not null)
             kind |= GearKind.Backpack;
         if (entry.Rig.Read(gear.GetSlot(EquipmentSlot.TacticalVest)?.ContainedItem)?.ChestRigEffect is not null)
@@ -227,6 +228,7 @@ internal static class EquipmentPresence
     internal static void Forget(Player player)
     {
         Eyewear.Forget(player);
+        BodyArmor.Forget(player);
         if (HeldMelee.Remove(player))
             Revision++;
         if (Entries.TryGetValue(player, out var entry))
@@ -285,6 +287,7 @@ internal static class EquipmentPresenceChangePatch
     private static void Prefix(Player __instance) => EquipmentPresence.Changed(__instance);
     [HarmonyPriority(Priority.Last)]
     private static Exception? Finalizer(Player __instance, Exception? __exception)
+
     {
         EquipmentPresence.Changed(__instance);
         return __exception;

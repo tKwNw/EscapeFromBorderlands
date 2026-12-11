@@ -14,9 +14,11 @@ namespace EscapeFromBorderlands.Client;
 [HarmonyPatch]
 internal static class BackpackCachedValuePatch
 {
-    private static IEnumerable<MethodBase> TargetMethods() => new[] {
+    private static IEnumerable<MethodBase> TargetMethods() => new[]
+    {
         AccessTools.PropertyGetter(typeof(Compute<float>), "Value"),
-        AccessTools.PropertyGetter(typeof(Deferred<float>), "Value") };
+        AccessTools.PropertyGetter(typeof(Deferred<float>), "Value")
+    };
     private static void Postfix(Compute<float> __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Compute<float> __instance, ref float __result)
     {
@@ -25,6 +27,7 @@ internal static class BackpackCachedValuePatch
         var (player, kind) = value;
         if (!ActorCapabilities.UsesStamina(player))
             return;
+        __result *= BodyArmor.Capacity(player, kind);
         var recovery = kind is "legRecovery" or "armRecovery";
         var aim = kind == "aimCost";
         if (aim)
@@ -35,19 +38,20 @@ internal static class BackpackCachedValuePatch
             __result *= grenadeRecovery;
             return;
         }
+
         var observed = PlayerRefresh.CanObserve(player);
         // Capacity and oxygen belong only to the backpack. Avoid entering
         // other gear runtimes for stats they cannot modify.
-        __result *= BackpackRuntime.Value(player, kind, observed) *
-            (recovery || aim || kind == "sprintCost" ? ChestRigRuntime.Value(player, kind, observed) : 1f) *
-            grenadeRecovery * (recovery || aim ? EarpieceRuntime.Value(player, kind, observed) : 1f) *
-            (recovery ? Headwear.Recovery(player, kind) : 1f);
+        __result *= BackpackRuntime.Value(player, kind, observed) * (recovery || aim || kind == "sprintCost" ? ChestRigRuntime.Value(player, kind, observed) : 1f) * grenadeRecovery * (recovery || aim ? EarpieceRuntime.Value(player, kind, observed) : 1f) * (recovery ? Headwear.Recovery(player, kind) : 1f);
     }
 }
+
 internal static class BackpackWeightScope
 {
-    [ThreadStatic] public static Player? Player;
+    [ThreadStatic]
+    public static Player? Player;
 }
+
 [HarmonyPatch(typeof(Physical), nameof(Physical.OnWeightUpdated))]
 internal static class BackpackPhysicalWeightPatch
 {
@@ -57,9 +61,13 @@ internal static class BackpackPhysicalWeightPatch
         public Vector2 Base, Walk, Sprint, Speed;
         public bool Applied;
     }
+
     private static void Prefix(Physical __instance, out Snapshot __state)
     {
-        __state = new Snapshot { Previous = BackpackWeightScope.Player };
+        __state = new Snapshot
+        {
+            Previous = BackpackWeightScope.Player
+        };
         var p = BackpackRuntime.Actor(__instance);
         BackpackWeightScope.Player = ActorCapabilities.IsHuman(p) ? p : null;
         if (BackpackWeightScope.Player is null)
@@ -69,12 +77,13 @@ internal static class BackpackPhysicalWeightPatch
         __state.Walk = __instance.WalkOverweightLimits;
         __state.Sprint = __instance.SprintOverweightLimits;
         __state.Speed = __instance.WalkSpeedOverweightLimits;
-        var factor = BackpackRuntime.Get(p)?.Roll.Backpack.OverweightThreshold ?? 1f;
+        var factor = (BackpackRuntime.Get(p)?.Roll.Backpack.OverweightThreshold ?? 1f) * BodyArmor.Carry(p);
         __instance.BaseOverweightLimits *= factor;
         __instance.WalkOverweightLimits *= factor;
         __instance.SprintOverweightLimits *= factor;
         __instance.WalkSpeedOverweightLimits *= factor;
     }
+
     private static Exception? Finalizer(Physical __instance, Snapshot __state, Exception? __exception)
     {
         if (__state.Applied)
@@ -84,10 +93,12 @@ internal static class BackpackPhysicalWeightPatch
             __instance.SprintOverweightLimits = __state.Sprint;
             __instance.WalkSpeedOverweightLimits = __state.Speed;
         }
+
         BackpackWeightScope.Player = __state.Previous;
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(Deferred<float>), "get_Value")]
 internal static class BackpackWeightValuePatch
 {
@@ -99,12 +110,11 @@ internal static class BackpackWeightValuePatch
         if (p is not null)
         {
             var inv = p.InventoryController.Inventory;
-            if (!ReferenceEquals(melee, inv) &&
-                (ReferenceEquals(__instance, inv.TotalWeight) || ReferenceEquals(__instance, inv.TotalWeightEliteSkill)))
+            if (!ReferenceEquals(melee, inv) && (ReferenceEquals(__instance, inv.TotalWeight) || ReferenceEquals(__instance, inv.TotalWeightEliteSkill)))
                 __result = BackpackRuntime.Weight(p, __result);
         }
-        if (melee is not null &&
-            (ReferenceEquals(__instance, melee.TotalWeight) || ReferenceEquals(__instance, melee.TotalWeightEliteSkill)))
+
+        if (melee is not null && (ReferenceEquals(__instance, melee.TotalWeight) || ReferenceEquals(__instance, melee.TotalWeightEliteSkill)))
         {
             if (p is not null)
                 __result = BackpackRuntime.Weight(p, __result);
@@ -112,6 +122,7 @@ internal static class BackpackWeightValuePatch
         }
     }
 }
+
 [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.OnJump))]
 internal static class BackpackJumpInputPatch
 {
@@ -122,6 +133,7 @@ internal static class BackpackJumpInputPatch
             BackpackRuntime.Jump(p);
     }
 }
+
 [HarmonyPatch(typeof(JumpPlayerState), nameof(JumpPlayerState.Enter))]
 internal static class BackpackJumpHeightPatch
 {
@@ -134,6 +146,7 @@ internal static class BackpackJumpHeightPatch
             __instance._skilledBoost *= BackpackRules.JumpImpulse(s.Key);
     }
 }
+
 [HarmonyPatch(typeof(JumpPlayerState), "ProcessJumpMovement")]
 internal static class BackpackJumpMomentumPatch
 {
@@ -146,8 +159,10 @@ internal static class BackpackJumpMomentumPatch
                 code[i].opcode = System.Reflection.Emit.OpCodes.Call;
                 code[i].operand = AccessTools.Method(typeof(BackpackJumpMomentumPatch), nameof(Speed));
             }
+
         return code;
     }
+
     private static float Speed(JumpPlayerState jump)
     {
         var s = BackpackRuntime.Get(BackpackRuntime.Actor(jump.MovementContext));
@@ -156,10 +171,12 @@ internal static class BackpackJumpMomentumPatch
         return jump._currentMagnitude * (s?.JumpHorizontal > 1f ? s.JumpHorizontal : 1f);
     }
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.HandleFall))]
 internal static class BackpackFallPatch
 {
-    [ThreadStatic] internal static bool PreventFracture;
+    [ThreadStatic]
+    internal static bool PreventFracture;
     private static bool Prefix(ActiveHealthController __instance, float height, ref float __result, out bool __state)
     {
         __state = PreventFracture;
@@ -173,18 +190,21 @@ internal static class BackpackFallPatch
             __result = 0f;
             return false;
         }
+
         return true;
     }
+
     private static Exception? Finalizer(bool __state, Exception? __exception)
     {
         PreventFracture = __state;
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(MovementContext), nameof(MovementContext.CheckFlying))]
 internal static class BackpackGroundStatePatch
 {
-    private static void Prefix(MovementContext __instance, out BackpackRuntime.State? __state) => __state = BackpackRuntime.GroundCheck(__instance);
+    private static void Prefix(MovementContext __instance, Player? ____player, out BackpackRuntime.State? __state) => __state = BackpackRuntime.GroundCheck(__instance, ____player);
     private static Exception? Finalizer(BackpackRuntime.State? __state, Exception? __exception)
     {
         // Native CheckFlying invokes HandleFall before this scope ends. Zero-height
@@ -193,11 +213,13 @@ internal static class BackpackGroundStatePatch
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(Player), nameof(Player.CalculateMovementVolumeDefaultMultiplier))]
 internal static class BackpackMovementSoundPatch
 {
     private static void Postfix(Player __instance, ref float __result) => __result *= BackpackRuntime.Noise(__instance, "movement");
 }
+
 [HarmonyPatch(typeof(GlobalEventDispatcher), nameof(GlobalEventDispatcher.PlaySound))]
 internal static class BackpackAiSoundPatch
 {
@@ -207,23 +229,30 @@ internal static class BackpackAiSoundPatch
             power *= BackpackRuntime.Noise(p, "movement");
     }
 }
+
 [HarmonyPatch]
 internal static class BackpackMedBeginPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController).GetNestedType("MedEffect", BindingFlags.Public | BindingFlags.NonPublic), "Started");
     private static void Prefix(object __instance) => BackpackNative.Begin(__instance);
 }
+
 [HarmonyPatch]
 internal static class BackpackMedCompletePatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController).GetNestedType("MedEffect", BindingFlags.Public | BindingFlags.NonPublic), "Residue");
-    private static void Prefix(object __instance, out BackpackMedicalRestoration.Scope? __state) => __state = BackpackMedicalRestoration.Enter(__instance, true);
+    private static void Prefix(object __instance, out BackpackMedicalRestoration.Scope? __state)
+    {
+        BackpackNative.PrepareClotTreatment(__instance);
+        __state = BackpackMedicalRestoration.Enter(__instance, true);
+    }
     private static void Postfix(object __instance) => BackpackNative.End(__instance);
     private static Exception? Finalizer(BackpackMedicalRestoration.Scope? __state, Exception? __exception)
     {
         BackpackMedicalRestoration.Exit(__state);
         return __exception;
     }
+
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
         var count = 0;
@@ -236,11 +265,14 @@ internal static class BackpackMedCompletePatch
             yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Ldarg_0);
             yield return new CodeInstruction(System.Reflection.Emit.OpCodes.Call, AccessTools.Method(typeof(BackpackMedCompletePatch), nameof(Duration)));
         }
+
         if (count == 0)
             throw new InvalidOperationException("SPT 4.1.6 painkiller duration hook was not found.");
     }
+
     private static float Duration(float value, object effect) => BackpackNative.Uses.TryGetValue(effect, out var use) && BackpackRuntime.Is(use.Player, "BP36-3") ? value * 1.5f : value;
 }
+
 [HarmonyPatch]
 internal static class BackpackPainkillerDoseCapPatch
 {
@@ -252,6 +284,7 @@ internal static class BackpackPainkillerDoseCapPatch
             duration *= 1.5f;
     }
 }
+
 [HarmonyPatch]
 internal static class BackpackUseTimePatch
 {
@@ -263,6 +296,7 @@ internal static class BackpackUseTimePatch
             __result *= BackpackNative.UseFactor(p, __instance.Item);
     }
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.RestoreBodyPart))]
 internal static class BackpackSurgeryPatch
 {
@@ -273,6 +307,7 @@ internal static class BackpackSurgeryPatch
             healthPenalty = 1f - (1f - healthPenalty) * .25f;
     }
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.ChangeEnergy))]
 internal static class BackpackEnergyPatch
 {
@@ -286,6 +321,7 @@ internal static class BackpackEnergyPatch
             value *= .4f;
     }
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.ChangeHydration))]
 internal static class BackpackHydrationPatch
 {
@@ -294,6 +330,7 @@ internal static class BackpackHydrationPatch
         value = BackpackMedicalRestoration.Adjust(__instance, value, true);
     }
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.ChangeHealth))]
 internal static class BackpackHealthDamagePatch
 {
@@ -308,26 +345,27 @@ internal static class BackpackHealthDamagePatch
             value *= BackpackRules.IncomingDamage(s.Key);
     }
 }
+
 [HarmonyPatch]
 internal static class BackpackDoBleedPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController), "DoBleed", new[] { typeof(bool), typeof(EBodyPart) });
-    private static bool Prefix(ActiveHealthController __instance, bool isHeavy, EBodyPart bodyPart)
-    {
-        var s = BackpackRuntime.Get(__instance.Player);
-        return !isHeavy || s?.Key != "BP23-3" || !s.Record.Active("bleed:" + bodyPart);
-    }
+    private static bool Prefix(ActiveHealthController __instance) => !BackpackNative.ClotImmune(__instance.Player);
 }
+
 [HarmonyPatch]
 internal static class BackpackFracturePatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController), "DoFracture");
     private static bool Prefix() => !BackpackFallPatch.PreventFracture;
 }
+
 internal static class BackpackDamageScope
 {
-    [ThreadStatic] internal static int Depth;
+    [ThreadStatic]
+    internal static int Depth;
 }
+
 [HarmonyPatch(typeof(ActiveHealthController), nameof(ActiveHealthController.ApplyDamage))]
 internal static class BackpackIncomingDamagePatch
 {
@@ -340,20 +378,14 @@ internal static class BackpackIncomingDamagePatch
         if (BackpackRuntime.Is(__instance.Player, "BP07-3") && BackpackRuntime.BlackLeg(__instance.Player) && BackpackLegDamageScope.Player == __instance.Player)
             damage *= .5f;
     }
-    private static void Postfix(ActiveHealthController __instance, EBodyPart bodyPart)
-    {
-        var s = BackpackRuntime.Get(__instance.Player);
-        if (s?.Key != "BP23-3" || !s.Record.Active("bleed:" + bodyPart))
-            return;
-        foreach (var e in __instance.GetAllEffects().Where(e => e.BodyPart == bodyPart && e.Existing && e.GetType().Name == "HeavyBleeding").ToArray())
-            Native.Call(e, "ForceRemove");
-    }
+
     private static Exception? Finalizer(int __state, Exception? __exception)
     {
         BackpackDamageScope.Depth = __state;
         return __exception;
     }
 }
+
 [HarmonyPatch(typeof(Weapon), "get_ErgonomicsDelta")]
 internal static class BackpackErgonomicsPatch
 {
@@ -366,4 +398,3 @@ internal static class BackpackErgonomicsPatch
             __result = (__result + 1f) * factor - 1f;
     }
 }
-

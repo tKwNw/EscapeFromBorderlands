@@ -41,6 +41,7 @@ internal static class BackpackSearchCompletionPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(EFT.SearchController), "InvokeItemSearched");
     private static void Postfix(object __instance, EFT.InventoryLogic.SearchableItem item)
+
     {
         var p = BackpackRuntime.Actor(Native.Get(__instance, "_inventoryController"));
         if (p is not null)

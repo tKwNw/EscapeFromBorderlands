@@ -1,6 +1,6 @@
 # Legendary melee weapons — Escape From Borderlands
 
-**SPT 4.1.6 · EFB 0.51.0**
+**SPT 4.1.6 · EFB 0.61.0**
 
 **48 Legendary melee designs.** Each has a fixed signature ability and 4 random bonuses. Check the effect for conditions such as holding the melee weapon.
 
@@ -40,7 +40,7 @@
 
 | Legendary name | Signature effect |
 | --- | --- |
-| Borrowed Pulse | Each attack that damages a target already suffering Light or Heavy Bleeding restores 20% of your maximum Leg Stamina, capped at full. |
+| Borrowed Pulse | Each attack that damages a target already suffering Light or Heavy Bleeding restores 20% of your maximum Arm and Leg Stamina, each capped at full. |
 | Roberto | Stabs that damage flesh inflict Heavy Bleeding. |
 
 ## Bars A-2607 Damascus knife

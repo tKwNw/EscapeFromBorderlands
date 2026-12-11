@@ -34,6 +34,7 @@ internal static class GrenadeBuffs
         LegendaryGrenadeEffects.AddRecoilSmokeOwners(work);
     }, () => unchecked(Revision + LegendaryGrenadeEffects.SmokeRevision));
     private static State Get(Player p)
+
     {
         if (!States.TryGetValue(p.ProfileId, out var s))
         {
@@ -151,6 +152,7 @@ internal static class GrenadeBuffs
                         else
                             next = Math.Min(next, timer.Value.Until);
                 foreach (var key in ExpiredTimers)
+
                 {
                     state.Timers.Remove(key);
                     if (key == "movement")
@@ -174,6 +176,7 @@ internal static class GrenadeBuffs
                 NextExpiry = next;
         }
         finally
+
         {
             ExpiredMarks.Clear();
             OwnersWithMarks.Clear();
@@ -278,6 +281,7 @@ internal static class GrenadeBuffs
         var latest = 0f;
         foreach (var mark in Marked)
             if (mark.Key.Owner == id && mark.Value > now && Find(mark.Key.Target)?.HealthController?.IsAlive == true)
+
             {
                 count++;
                 latest = Math.Max(latest, mark.Value);

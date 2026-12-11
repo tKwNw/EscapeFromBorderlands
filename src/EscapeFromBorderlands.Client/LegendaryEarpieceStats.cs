@@ -80,6 +80,7 @@ internal static class LegendaryEarpieceInspectStatsPatch
 {
     private static readonly FieldInfo ItemField = AccessTools.Field(typeof(ItemSpecificationPanel), "_item");
     private static void Prefix(ItemSpecificationPanel __instance)
+
     {
         if (ItemField.GetValue(__instance) is Headphones item)
             LegendaryEarpieceStats.Bind(item);
@@ -89,6 +90,7 @@ internal static class LegendaryEarpieceInspectStatsPatch
 internal static class LegendaryEarpieceCompareStatsPatch
 {
     private static void Prefix(Item compareItem)
+
     {
         if (compareItem is Headphones item)
             LegendaryEarpieceStats.Bind(item);

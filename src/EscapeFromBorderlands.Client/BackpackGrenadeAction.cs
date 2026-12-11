@@ -36,10 +36,9 @@ internal static class BackpackGrenadeAction
         internal bool Restoring;
         internal bool Released;
     }
+
     private static readonly Dictionary<string, FreeThrow> Throws = new(StringComparer.Ordinal);
-    private static bool Live(FreeThrow entry) => PlayerRefresh.IsCurrentSession(entry.World, entry.Generation) &&
-        Throws.TryGetValue(entry.Item.Id, out var current) && ReferenceEquals(current, entry) &&
-        PlayerRefresh.CanObserve(entry.Player) && PlayerRefresh.IsRegistered(entry.World, entry.Player);
+    private static bool Live(FreeThrow entry) => PlayerRefresh.IsCurrentSession(entry.World, entry.Generation) && Throws.TryGetValue(entry.Item.Id, out var current) && ReferenceEquals(current, entry) && PlayerRefresh.CanObserve(entry.Player) && PlayerRefresh.IsRegistered(entry.World, entry.Player);
     internal static bool IsTemporary(Item? item) => item is not null && Throws.ContainsKey(item.Id);
     internal static void Reset()
     {
@@ -50,6 +49,7 @@ internal static class BackpackGrenadeAction
         Disabled = false;
         Throws.Clear();
     }
+
     internal static void Preload(GameWorld world)
     {
         if (World == world && AssetLoad is not null)
@@ -59,8 +59,7 @@ internal static class BackpackGrenadeAction
         try
         {
             var item = Singleton<ItemFactory>.Instance.CreateItem(Guid.NewGuid().ToString("N").Substring(0, 24), Rgn, null);
-            AssetLoad = Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid,
-                ObjectsFactory.AssemblyType.Local, new[] { item.Prefab }, Diz.Jobs.JobYieldPriority.Low, ct: CancellationToken.None);
+            AssetLoad = Singleton<ObjectsFactory>.Instance.LoadBundlesAndCreatePools(ObjectsFactory.PoolsCategory.Raid, ObjectsFactory.AssemblyType.Local, new[] { item.Prefab }, Diz.Jobs.JobYieldPriority.Low, ct: CancellationToken.None);
         }
         catch (Exception e)
         {
@@ -69,6 +68,7 @@ internal static class BackpackGrenadeAction
             Plugin.LogSource.LogWarning($"Fireball assets could not load; normal grenade controls remain available: {e.Message}");
         }
     }
+
     internal static bool TryThrow(Player p)
     {
         var s = BackpackRuntime.Get(p);
@@ -93,6 +93,7 @@ internal static class BackpackGrenadeAction
         world.StartCoroutine(ThrowReady(world, s));
         return true;
     }
+
     private static IEnumerator ThrowReady(GameWorld world, BackpackRuntime.State state)
     {
         var generation = PlayerRefresh.Generation;
@@ -109,6 +110,7 @@ internal static class BackpackGrenadeAction
                 Disabled = true;
             yield break;
         }
+
         string? id = null;
         try
         {
@@ -137,6 +139,7 @@ internal static class BackpackGrenadeAction
                     Fail(entry, $"Fireball quick throw could not start: {result.Error}");
                     return;
                 }
+
                 entry.Ready = true;
                 entry.Controller = result.Value as Player.QuickGrenadeThrowHandsController;
                 // This callback runs after the draw operation has been created.
@@ -157,6 +160,7 @@ internal static class BackpackGrenadeAction
                 Plugin.LogSource.LogError($"Fireball could not start its quick throw: {e.Message}");
             }
         }
+
         // Release is not completion: keep the temporary grenade registered until
         // the normal hand controller is back, including after the bag is removed.
         // Maintain also runs outside this coroutine to recover a missing finish event.
@@ -166,6 +170,7 @@ internal static class BackpackGrenadeAction
             yield return null;
         }
     }
+
     internal static void Maintain(GameWorld? world)
     {
         if (World != world || world is null)
@@ -173,51 +178,67 @@ internal static class BackpackGrenadeAction
             Reset();
             return;
         }
-        foreach (var entry in Throws.Values.ToArray())
+
+        if (Throws.Count == 0)
+            return;
+        var snapshot = WorkList<FreeThrow>.Rent();
+        try
         {
-            var p = entry.Player;
-            if (p.HealthController?.IsAlive != true)
+            snapshot.AddRange(Throws.Values);
+            foreach (var entry in snapshot)
             {
-                Forget(entry);
-                continue;
-            }
-            var current = p.HandsController;
-            var ownHands = current is Player.BaseGrenadeHandsController grenade && grenade.Item?.Id == entry.Item.Id;
-            if (ownHands && current is Player.QuickGrenadeThrowHandsController quick)
-                BindDraw(entry, quick);
-            if (!ownHands && entry.Controller is not null)
-            {
-                Forget(entry);
-                continue;
-            }
-            if (Time.time < entry.RetryRestoreAt)
-                continue;
-            if (!(entry.Released && Time.time >= entry.ReleasedAt + 1.5f) && Time.time < entry.Deadline)
-                continue;
-            if (!ownHands)
-            {
-                // The scheduled native process can still create its controller.
-                // Keep ownership of its ID until it has definitively completed.
-                if (p.ProcessStatus == Player.EProcessStatus.None)
+                var p = entry.Player;
+                if (p.HealthController?.IsAlive != true)
+                {
                     Forget(entry);
-                continue;
-            }
-            entry.RetryRestoreAt = Time.time + 2f;
-            try
-            {
-                // Native FastForward marks the throw finished before calling its
-                // completion callback, so HideGrenade cannot wait for a lost event.
-                CompleteDraw(entry);
-                entry.Controller?.FastForwardCurrentState();
-                Restore(entry);
-            }
-            catch (Exception e)
-            {
-                entry.Restoring = false;
-                Plugin.LogSource.LogWarning($"Fireball hand recovery will retry: {e.Message}");
+                    continue;
+                }
+
+                var current = p.HandsController;
+                var ownHands = current is Player.BaseGrenadeHandsController grenade && grenade.Item?.Id == entry.Item.Id;
+                if (ownHands && current is Player.QuickGrenadeThrowHandsController quick)
+                    BindDraw(entry, quick);
+                if (!ownHands && entry.Controller is not null)
+                {
+                    Forget(entry);
+                    continue;
+                }
+
+                if (Time.time < entry.RetryRestoreAt)
+                    continue;
+                if (!(entry.Released && Time.time >= entry.ReleasedAt + 1.5f) && Time.time < entry.Deadline)
+                    continue;
+                if (!ownHands)
+                {
+                    // The scheduled native process can still create its controller.
+                    // Keep ownership of its ID until it has definitively completed.
+                    if (p.ProcessStatus == Player.EProcessStatus.None)
+                        Forget(entry);
+                    continue;
+                }
+
+                entry.RetryRestoreAt = Time.time + 2f;
+                try
+                {
+                    // Native FastForward marks the throw finished before calling its
+                    // completion callback, so HideGrenade cannot wait for a lost event.
+                    CompleteDraw(entry);
+                    entry.Controller?.FastForwardCurrentState();
+                    Restore(entry);
+                }
+                catch (Exception e)
+                {
+                    entry.Restoring = false;
+                    Plugin.LogSource.LogWarning($"Fireball hand recovery will retry: {e.Message}");
+                }
             }
         }
+        finally
+        {
+            WorkList<FreeThrow>.Return(snapshot);
+        }
     }
+
     private static void BindDraw(FreeThrow entry, Player.QuickGrenadeThrowHandsController controller)
     {
         entry.Controller = controller;
@@ -233,11 +254,13 @@ internal static class BackpackGrenadeAction
             onDraw();
         };
     }
+
     private static void CompleteDraw(FreeThrow entry)
     {
         if (!entry.DrawNotified)
             entry.Controller?.CurrentOperation?.OnDrawCompleteAction();
     }
+
     private static void Restore(FreeThrow entry)
     {
         if (!Live(entry))
@@ -266,13 +289,13 @@ internal static class BackpackGrenadeAction
                 });
             else
                 p.SetEmptyHands(result =>
-{
-    if (!Live(entry))
-        return;
-    ClearActivity(entry);
-    if (result.Failed)
-        entry.Restoring = false;
-});
+                {
+                    if (!Live(entry))
+                        return;
+                    ClearActivity(entry);
+                    if (result.Failed)
+                        entry.Restoring = false;
+                });
         }
         catch (Exception e)
         {
@@ -281,6 +304,7 @@ internal static class BackpackGrenadeAction
             Plugin.LogSource.LogWarning($"Fireball could not finish restoring hands; recovery will retry: {e.Message}");
         }
     }
+
     private static void ClearActivity(FreeThrow entry)
     {
         // Only events for our out-of-inventory grenade may be removed. Never
@@ -290,12 +314,14 @@ internal static class BackpackGrenadeAction
             if (activity is EFT.InventoryLogic.SetInHandsEventArgs || activity is EFT.InventoryLogic.RemoveFromHandsEventArgs)
                 inventory.RemoveActiveEvent(activity);
     }
+
     private static void Forget(FreeThrow entry)
     {
         ClearActivity(entry);
         Throws.Remove(entry.Item.Id);
         Pending = false;
     }
+
     private static void Fail(FreeThrow entry, string message)
     {
         Pending = false;
@@ -311,6 +337,7 @@ internal static class BackpackGrenadeAction
             Forget(entry);
         Plugin.LogSource.LogWarning(message);
     }
+
     internal static bool Release(Player.BaseGrenadeHandsController controller, float prewarm, Vector3 position, Quaternion rotation, Vector3 force, bool lowThrow)
     {
         if (controller.Item is null || !Throws.TryGetValue(controller.Item.Id, out var entry))
@@ -355,6 +382,7 @@ internal static class BackpackGrenadeAction
         {
             Pending = false;
         }
+
         return true;
     }
 }
@@ -362,9 +390,7 @@ internal static class BackpackGrenadeAction
 [HarmonyPatch(typeof(Player.BaseGrenadeHandsController), "ThrowGrenade")]
 internal static class BackpackFreeGrenadeReleasePatch
 {
-    private static bool Prefix(Player.BaseGrenadeHandsController __instance, float timeSinceSafetyLevelRemoved, Vector3 position, Quaternion rotation, Vector3 force, bool lowThrow) =>
-        !ReusableGrenadeRuntime.Release(__instance, timeSinceSafetyLevelRemoved, position, rotation, force, lowThrow) &&
-        !BackpackGrenadeAction.Release(__instance, timeSinceSafetyLevelRemoved, position, rotation, force, lowThrow);
+    private static bool Prefix(Player.BaseGrenadeHandsController __instance, float timeSinceSafetyLevelRemoved, Vector3 position, Quaternion rotation, Vector3 force, bool lowThrow) => !ReusableGrenadeRuntime.Release(__instance, timeSinceSafetyLevelRemoved, position, rotation, force, lowThrow) && !BackpackGrenadeAction.Release(__instance, timeSinceSafetyLevelRemoved, position, rotation, force, lowThrow);
 }
 
 [HarmonyPatch]

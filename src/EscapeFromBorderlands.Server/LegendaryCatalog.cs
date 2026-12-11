@@ -62,6 +62,15 @@ internal sealed class LegacyAliasDefinition
 
 internal sealed class VariantDefinition
 {
+    public bool IsBodyArmor => WeaponClass == "bodyArmor";
+    public bool AllowsZeroRecoil
+    {
+        get; set;
+    }
+    public EscapeFromBorderlands.Shared.BodyArmorDefinition? BodyArmorEffect
+    {
+        get; set;
+    }
     public bool IsEyewear => WeaponClass == "eyewear";
     public bool IsEarpiece
     {
@@ -146,7 +155,7 @@ internal sealed class VariantDefinition
     {
         get; set;
     }
-    public string LocaleDescription => BackpackEffect is null && ChestRigEffect is null && GrenadeChargesPerRaid == 0 && !IsEarpiece && !IsHeadwear && !IsEyewear ? Description
+    public string LocaleDescription => BackpackEffect is null && ChestRigEffect is null && GrenadeChargesPerRaid == 0 && !IsEarpiece && !IsHeadwear && !IsEyewear && !IsBodyArmor ? Description
         : "<color=#66D9EF>" + EffectText + "</color>" + (string.IsNullOrEmpty(Description) ? "" : "\n\n" + Description);
     public List<string> FireModes { get; set; } = [];
     public int? BurstShotsCount
