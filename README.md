@@ -10,7 +10,7 @@ Choose the download that matches your installed SPT version.
 
 | SPT version | EFB version | Full install | Upgrade | Release notes |
 | --- | --- | --- | --- | --- |
-| 4.0.13 | 0.6.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.6.0-spt-4.0.13/EscapeFromBorderlands_0.6.0_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.6.0-spt-4.0.13/EscapeFromBorderlands_0.6.0_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.6.0-spt-4.0.13) |
+| 4.0.13 | 0.60.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.0-spt-4.0.13/EscapeFromBorderlands_0.60.0_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.0-spt-4.0.13/EscapeFromBorderlands_0.60.0_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.0-spt-4.0.13) |
 | 4.1.6 | 0.61.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.0-spt-4.1.6) |
 
 Source branches: [SPT 4.0.13](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.0.13) · [SPT 4.1.6](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.1.6). Each includes its build instructions.
