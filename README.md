@@ -2,7 +2,7 @@
 
 **Borderlands-inspired Legendary equipment for SPT.**
 
-EFB adds Legendary versions of vanilla firearms, melee weapons, chest rigs, backpacks, grenades, headsets, headwear and eyewear, each with a signature ability and random bonuses.
+EFB adds Legendary versions of vanilla firearms, melee weapons, chest rigs, backpacks, grenades, headsets, headwear, eyewear and body armor, each with a signature ability and random bonuses.
 
 ## Download and install
 
@@ -10,8 +10,8 @@ Choose the download that matches your installed SPT version.
 
 | SPT version | EFB version | Full install | Upgrade | Release notes |
 | --- | --- | --- | --- | --- |
-| 4.0.13 | 0.50.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.50.0-spt-4.0.13/EscapeFromBorderlands_0.50.0_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.50.0-spt-4.0.13/EscapeFromBorderlands_0.50.0_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.50.0-spt-4.0.13) |
-| 4.1.6 | 0.51.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.51.0-spt-4.1.6/EscapeFromBorderlands_0.51.0_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.51.0-spt-4.1.6/EscapeFromBorderlands_0.51.0_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.51.0-spt-4.1.6) |
+| 4.0.13 | 0.6.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.6.0-spt-4.0.13/EscapeFromBorderlands_0.6.0_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.6.0-spt-4.0.13/EscapeFromBorderlands_0.6.0_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.6.0-spt-4.0.13) |
+| 4.1.6 | 0.61.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.0-spt-4.1.6) |
 
 Source branches: [SPT 4.0.13](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.0.13) · [SPT 4.1.6](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.1.6). Each includes its build instructions.
 
@@ -21,9 +21,11 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-- Added **27 Legendary eyewear designs**, each with a signature ability and four per-instance random bonuses.
-- Eyewear supports compatible bot combat effects while avoiding checks for player-only actions.
-- The collection now includes **1,641 Legendary designs**.
+- Added **106 Legendary body armor designs** across 39 base armors, with **10 possible bonus effects** and four compatible rolls per item.
+- Body armor abilities use **Ctrl+F** by default; change the binding in F12 → Body armor. [Browse the armor effects](docs/body-armor/README.md).
+- Clot Delivery grants 120 seconds of bleed immunity after treatment; Borrowed Pulse restores both arm and leg stamina.
+- Reduced repeated equipment work and temporary allocations while preserving existing item rolls and integrations. Player-only armor signatures remain inactive on bots.
+- The collection now includes **1,747 Legendary designs**.
 
 ## Legendary equipment
 
@@ -47,7 +49,8 @@ Legendary equipment counts as its vanilla base for objectives such as weapon kil
 | Headsets and earpieces | 39 | [Browse](docs/headsets/README.md) |
 | Headwear | 106 | [Browse](docs/headwear/README.md) |
 | Eyewear | 27 | [Browse](docs/eyewear/README.md) |
-| **Total** | **1,641** | |
+| Body armor | 106 | [Browse](docs/body-armor/README.md) |
+| **Total** | **1,747** | |
 
 [Browse the complete item catalog](docs/README.md). Both supported SPT versions share this item catalog.
 

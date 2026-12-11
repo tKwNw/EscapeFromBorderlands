@@ -1,6 +1,6 @@
 # Legendary backpacks — Escape From Borderlands
 
-**SPT 4.0.13 / 4.1.6 · EFB 0.50.0 / 0.51.0**
+**SPT 4.0.13 / 4.1.6 · EFB 0.6.0 / 0.61.0**
 
 **67 Legendary backpack designs.** Each has a fixed signature ability and 4 random bonuses. Storage changes are described on the item.
 
@@ -152,7 +152,7 @@
 
 | Legendary name | Signature effect |
 | --- | --- |
-| Clot Delivery | After completing treatment of a Heavy Bleed with an item from this bag, that body part cannot receive a new Heavy Bleed for 2 minutes. Further treatment refreshes its timer. |
+| Clot Delivery | After treating a bleed become immune to further bleeds for the next 120 seconds. |
 | Surgical Carry | Surgery performed with a kit from this bag reduces the resulting maximum-HP penalty by 75%. Normal kit uses are consumed. |
 | Triage Tote | Using a medkit stored in this bag to restore HP takes 40% less time. Its normal resource consumption and body-part eligibility still apply. |
 
