@@ -17,11 +17,9 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 - Added **106 Legendary body armor designs** across 39 base armors, with **10 possible bonus effects** and four compatible rolls per item.
 - Body armor abilities use **Ctrl+F** by default, independently configurable in F12 → Body armor. [Browse every armor and bonus](docs/body-armor/README.md).
-- Included the finalized armor balance, Black Diamond shield consumption and recharge fix, Two-Time Survivor bleed clearing, and White Scar carry-capacity display fix.
-- Clot Delivery grants 120 seconds of bleed immunity after treatment; Borrowed Pulse restores 20% of both maximum arm and leg stamina on its existing bleeding-target trigger.
 - Combined numeric recoil reductions stop at **99%**; explicitly designated no-recoil effects retain their exception.
 - Reduced repeated equipment checks, roll-text work, movement calculations and temporary allocations. Supported bot combat effects remain active; player-only armor signatures do not run on bots.
-- Preserved existing Legendary IDs, rolls, settings and integrations. The collection now includes **1,747 Legendary designs**.
+- The collection now includes **1,747 Legendary designs**.
 
 ## Legendary equipment
 
