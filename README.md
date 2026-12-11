@@ -23,7 +23,6 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 - Added **106 Legendary body armor designs** across 39 base armors, with **10 possible bonus effects** and four compatible rolls per item.
 - Body armor abilities use **Ctrl+F** by default; change the binding in F12 → Body armor. [Browse the armor effects](docs/body-armor/README.md).
-- Clot Delivery grants 120 seconds of bleed immunity after treatment; Borrowed Pulse restores both arm and leg stamina.
 - Reduced repeated equipment work and temporary allocations while preserving existing item rolls and integrations. Player-only armor signatures remain inactive on bots.
 - The collection now includes **1,747 Legendary designs**.
 
