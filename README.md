@@ -1,10 +1,10 @@
 # Escape From Borderlands — SPT 4.1.6
 
-**EFB 0.61.0 · Borderlands-inspired Legendary equipment for SPT.**
+**EFB 0.61.1 · Borderlands-inspired Legendary equipment for SPT.**
 
 ## Download and install
 
-[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.0-spt-4.1.6)
+[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.1-spt-4.1.6/EscapeFromBorderlands_0.61.1_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.1-spt-4.1.6/EscapeFromBorderlands_0.61.1_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.1-spt-4.1.6)
 
 For a fresh installation, close the game, launcher and server, then extract the installation ZIP into your **SPT game root**. The package installs:
 
@@ -15,11 +15,13 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-- Added **106 Legendary body armor designs** across 39 base armors, with **10 possible bonus effects** and four compatible rolls per item.
-- Body armor abilities use **Ctrl+F** by default, independently configurable in F12 → Body armor. [Browse every armor and bonus](docs/body-armor/README.md).
-- Combined numeric recoil reductions stop at **99%**; explicitly designated no-recoil effects retain their exception.
-- Reduced repeated equipment checks, roll-text work, movement calculations and temporary allocations. Supported bot combat effects remain active; player-only armor signatures do not run on bots.
-- The collection now includes **1,747 Legendary designs**.
+**One download covers single-player and Fika.** Choose the ZIP for your SPT version. Fika is optional and activates automatically when installed.
+
+- Joining players and hosts now share hit and armor information for Legendary effects. Hit and kill bonuses wait for damage confirmation.
+- Reusable grenades share projectile IDs, charges and recharge timers. Fireball, Hot Work Permit and Double Take now send their extra throws or triggers to peers.
+- The update also covers reflected damage, flashes, melee effects, shield wear, Elephant Gun reloads and backpack rewards.
+
+**Fika setup** — Use the same EFB version on the host, all joining clients and any headless instance. Install the server mod on the SPT server. The update passed offline tests. Live co-op and headless raids remain unverified.
 
 ## Legendary equipment
 

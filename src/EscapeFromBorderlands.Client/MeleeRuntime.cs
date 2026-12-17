@@ -306,7 +306,7 @@ internal static class MeleeRuntime
             health.ChangeHealth(value.Part, Math.Min(value.Missing, amount * value.Missing / total), DamageHelper.MedKitUse);
     }
 
-    public static void OnDamage(Player target, EBodyPart part, DamageInfo info, float actualDamage, bool wasAlive)
+    public static void OnDamage(Player target, EBodyPart part, DamageInfo info, float actualDamage, bool wasAlive, bool? confirmedKill = null)
     {
         if (actualDamage <= 0f || !wasAlive || info.DamageType != EDamageType.Melee ||
             info.Weapon is null || OwnerOfDamage(info) is not { } attacker)
@@ -331,7 +331,7 @@ internal static class MeleeRuntime
                     health.DoFracture(part);
             }
         }
-        if (target.HealthController?.IsAlive == false && held.KillVictims.Add(target.ProfileId))
+        if ((confirmedKill ?? (target.HealthController?.IsAlive == false)) && held.KillVictims.Add(target.ProfileId))
         {
             if (effect.KillPainkillerSeconds <= 0f && (effect.HealOnKill > 0f || effect.KillLegStaminaFraction > 0f || effect.KillArmStaminaFraction > 0f || effect.KillClearsTremor || effect.KillStopsBleeding))
                 EffectStatusModel.Notify(attacker.ProfileId, "melee:" + held.Item.Id, held.Roll.Definition.ShortName, Time.time, "melee kill effect");

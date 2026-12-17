@@ -13,11 +13,12 @@ namespace EscapeFromBorderlands.Client;
 [BepInDependency("com.SPT.core", "4.1.6")]
 [BepInDependency("com.janky.hollywoodfx", BepInDependency.DependencyFlags.SoftDependency)]
 [BepInDependency("com.cj.useFromAnywhere", BepInDependency.DependencyFlags.SoftDependency)]
+[BepInDependency("com.fika.core", BepInDependency.DependencyFlags.SoftDependency)]
 public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "com.tKwNw.escapefromborderlands";
     public const string PluginName = "tKwNw-EscapeFromBorderlands";
-    public const string PluginVersion = "0.61.0";
+    public const string PluginVersion = "0.61.1";
     internal static ReleaseLog LogSource { get; private set; } = new ReleaseLog();
     internal static Plugin Instance { get; private set; } = null!;
 
@@ -60,6 +61,7 @@ public sealed class Plugin : BaseUnityPlugin
         BodyArmorSettings.Bind(Config);
         LegendaryGrenadeSettings.Bind(Config);
         _harmony = new Harmony(PluginGuid);
+        FikaCompatibility.Install(_harmony);
         // Install presentation first and name any failed gameplay hook, so one
         // rejected patch cannot prevent unrelated descriptions and UI loading.
         var failures = 0;
@@ -126,6 +128,8 @@ public sealed class Plugin : BaseUnityPlugin
             return;
         } // Menu storage still updates in LateUpdate.
 
+        if (FikaTransport.Ready)
+            FikaSync.Tick();
         var trace = RaidUpdateTrace.Begin();
         EffectStatusHud.PrepareDuringSetup(world);
         trace.Phase("HUD setup");
@@ -220,6 +224,7 @@ public sealed class Plugin : BaseUnityPlugin
             EquipmentPresence.Reset();
             ActorLookup.Reset();
             CombatActorLookup.Reset();
+            FikaCompatibility.Reset();
             SessionCleanup.Run(nameof(Headwear), Headwear.Reset);
             SessionCleanup.Run(nameof(Eyewear), Eyewear.Reset);
             SessionCleanup.Run(nameof(BodyArmor), BodyArmor.Reset);

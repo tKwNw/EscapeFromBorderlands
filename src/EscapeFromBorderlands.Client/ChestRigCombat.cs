@@ -305,12 +305,14 @@ internal static class ChestRigExplosionPatch
         if (grenadeItem.Blindness.sqrMagnitude > 0f)
             ChestRigCombat.FlashOwner = playerProfileIDWhoThrew;
         var p = Singleton<GameWorld>.Instance?.RegisteredPlayers.OfType<Player>().FirstOrDefault(x => x.ProfileId == playerProfileIDWhoThrew);
-        var s = ChestRigRuntime.Get(p);
-        if (s is null)
-            return;
-        if (s.Key == "AR21-1" && originalWeaponItem is ThrowWeap && grenadeItem.FragmentsCount > 0)
+        // Remote equipment can supply a passive modifier without running
+        // the remote actor through local health or stamina updates.
+        var key = FikaCompatibility.Observed(p) && ChestRigRuntime.Worn(p) is { } rig
+            ? RarityResolver.Resolve(rig)?.Definition.ChestRigEffect?.Key
+            : ChestRigRuntime.Get(p)?.Key;
+        if (key == "AR21-1" && originalWeaponItem is ThrowWeap && grenadeItem.FragmentsCount > 0)
             grenadeItem = new ChestRigExplosive(grenadeItem, 1.3f, 1.5f);
-        if (s.Key == "AR21-2" && originalWeaponItem is Launcher)
+        if (key == "AR21-2" && originalWeaponItem is Launcher)
             grenadeItem = new ChestRigExplosive(grenadeItem, 1.3f, 1.25f);
     }
 

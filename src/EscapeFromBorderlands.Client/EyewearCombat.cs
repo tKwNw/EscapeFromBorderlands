@@ -383,8 +383,13 @@ internal static partial class Eyewear
             if (facing <= 0 || Physics.Linecast(origin, target.PlayerBones.Head.position, (int)LayersMaskController.GrenadeObstaclesColliderMask))
                 continue;
             var strength = Mathf.Clamp01(1 - Mathf.Sqrt(squared) / radius) * facing;
-            target.ActiveHealthController.DoStun(5, strength);
-            target.ActiveHealthController.DoBurnEyes(origin, strength, strength, 5);
+            if (target.ActiveHealthController is not { } health)
+            {
+                FikaSync.Flash(state.Player, target, origin, strength, false);
+                continue;
+            }
+            health.DoStun(5, strength);
+            health.DoBurnEyes(origin, strength, strength, 5);
             if (target.AIData?.BotOwner is { BotState: EBotState.Active } bot)
                 bot.FlashGrenade.AddBlindEffect(5 * strength, origin);
         }

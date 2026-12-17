@@ -26,6 +26,19 @@ internal static partial class Eyewear
     [ThreadStatic] private static bool RepeatingExplosion;
     internal static void Thrown(Player? player, Grenade grenade, ThrowWeap item, Vector3 throwForce, float prewarm)
     {
+        if (player != null && FikaCompatibility.Observed(player))
+        {
+            if (grenade is SmokeGrenade or StunGrenade || item is not IExplosiveItem { MaxExplosionDistance: > 0 })
+                return;
+            if (RarityResolver.TryGetDefinition(item, out var remote) && EyewearCombatRules.ConflictingGrenade(remote.RuntimeKey))
+                return;
+            var flags = FikaSync.ThrowFlags(item.Id);
+            if (flags == 1)
+                Fan(player, grenade, item, throwForce, prewarm);
+            if (flags == 2)
+                GrenadeEffects[grenade.WeaponSource.Id] = new GrenadeEffect { Repeat = true };
+            return;
+        }
         if (Get(player) is not { } state || state.LastThrownId == grenade.WeaponSource.Id)
             return;
         state.LastThrownId = grenade.WeaponSource.Id;
@@ -51,49 +64,7 @@ internal static partial class Eyewear
         {
             state.SmokePrimed = false;
             state.Charges = 0;
-            GrenadeEffects[grenade.WeaponSource.Id] = new GrenadeEffect { Damage = .5f };
-            if (PlayerRefresh.ActiveWorld(Singleton<GameWorld>.Instance) is not { GrenadeFactory: { } factory } world)
-                return;
-            // Factory.Create queues an impulse. The new Rigidbody has not yet
-            // simulated it, so its current velocity may still be zero. Reuse
-            // the native release impulse, rather than reading/setting velocity.
-            Grenade? previous = null;
-            for (var i = 0; i < 2; i++)
-            {
-                try
-                {
-                    var source = RarityResolver.TryGetDefinition(item, out var d)
-                        ? LegendaryGrenadeEffects.Projectile(RarityResolver.Resolve(item, d), true)
-                        : (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(Guid.NewGuid().ToString("N").Substring(0, 24), item.StringTemplateId, null);
-                    var pooled = Singleton<ObjectsFactory>.Instance.CreateItem(source, true);
-                    GrenadeSettings settings;
-                    try
-                    {
-                        settings = UnityEngine.Object.Instantiate(pooled.GetComponent<GrenadePrefab>().GrenadeItself);
-                    }
-                    finally
-                    {
-                        AssetPoolObject.ReturnToPool(pooled);
-                    }
-                    var fan = Quaternion.AngleAxis(i == 0 ? -7 : 7, Vector3.up) * throwForce;
-                    var child = factory.Create(settings, grenade.transform.position, grenade.transform.rotation, fan, source, state.Player.ProfileId, prewarm);
-                    GrenadeEffects[source.Id] = new GrenadeEffect { Damage = .5f };
-                    // These copies begin at the same native release point. Ignore
-                    // only this family's pairs so initial overlap cannot arrest
-                    // the fan or make a sticky copy attach to its sibling.
-                    GrenadeLaunch.IgnoreSibling(grenade, child);
-                    if (previous != null)
-                        GrenadeLaunch.IgnoreSibling(previous, child);
-                    previous = child;
-                    world.RegisterGrenade(child);
-                    if (Singleton<GlobalEventDispatcher>.Instantiated)
-                        Singleton<GlobalEventDispatcher>.Instance.ThrowGrenade(child, child.transform.position, fan, .5f);
-                }
-                catch (Exception error)
-                {
-                    Plugin.LogSource.LogWarning($"EFB Hot Work Permit grenade: {error.Message}");
-                }
-            }
+            Fan(state.Player, grenade, item, throwForce, prewarm);
         }
         else if (state.Key == "EW038")
         {
@@ -103,6 +74,53 @@ internal static partial class Eyewear
             {
                 GrenadeEffects[grenade.WeaponSource.Id] = new GrenadeEffect { Repeat = true };
                 state.Cool(90);
+            }
+        }
+    }
+    private static void Fan(Player owner, Grenade grenade, ThrowWeap item, Vector3 throwForce, float prewarm)
+    {
+        GrenadeEffects[grenade.WeaponSource.Id] = new GrenadeEffect { Damage = .5f };
+        if (PlayerRefresh.ActiveWorld(Singleton<GameWorld>.Instance) is not { GrenadeFactory: { } factory } world)
+            return;
+        // Factory.Create queues an impulse. The new Rigidbody has not yet
+        // simulated it, so its current velocity may still be zero. Reuse
+        // the native release impulse, rather than reading/setting velocity.
+        Grenade? previous = null;
+        for (var i = 0; i < 2; i++)
+        {
+            try
+            {
+                var childId = FikaSync.ThrowId(item.Id) is { } parent ? FikaProjectileId.Child(parent, 5 + i) : null;
+                var source = RarityResolver.TryGetDefinition(item, out var d)
+                    ? LegendaryGrenadeEffects.Projectile(RarityResolver.Resolve(item, d), true, childId)
+                    : (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(childId ?? Guid.NewGuid().ToString("N").Substring(0, 24), item.StringTemplateId, null);
+                var pooled = Singleton<ObjectsFactory>.Instance.CreateItem(source, true);
+                GrenadeSettings settings;
+                try
+                {
+                    settings = UnityEngine.Object.Instantiate(pooled.GetComponent<GrenadePrefab>().GrenadeItself);
+                }
+                finally
+                {
+                    AssetPoolObject.ReturnToPool(pooled);
+                }
+                var fan = Quaternion.AngleAxis(i == 0 ? -7 : 7, Vector3.up) * throwForce;
+                var child = factory.Create(settings, grenade.transform.position, grenade.transform.rotation, fan, source, owner.ProfileId, prewarm);
+                GrenadeEffects[source.Id] = new GrenadeEffect { Damage = .5f };
+                // These copies begin at the same native release point. Ignore
+                // only this family's pairs so initial overlap cannot arrest
+                // the fan or make a sticky copy attach to its sibling.
+                GrenadeLaunch.IgnoreSibling(grenade, child);
+                if (previous != null)
+                    GrenadeLaunch.IgnoreSibling(previous, child);
+                previous = child;
+                world.RegisterGrenade(child);
+                if (Singleton<GlobalEventDispatcher>.Instantiated)
+                    Singleton<GlobalEventDispatcher>.Instance.ThrowGrenade(child, child.transform.position, fan, .5f);
+            }
+            catch (Exception error)
+            {
+                Plugin.LogSource.LogWarning($"EFB Hot Work Permit grenade: {error.Message}");
             }
         }
     }
@@ -180,7 +198,7 @@ internal static class EyewearGrenadeReleasePatch
     private static void Postfix(Player.BaseGrenadeHandsController __instance, Grenade __result, Vector3 __2, float __3)
     {
         if (__result != null && __instance.Item is ThrowWeap item)
-            Eyewear.Thrown(BackpackRuntime.Actor(__instance), __result, item, __2, __3);
+            Eyewear.Thrown(FikaCompatibility.NetworkRaid ? GrenadeControllerAccess.Owner(__instance) : BackpackRuntime.Actor(__instance), __result, item, __2, __3);
     }
 }
 [HarmonyPatch(typeof(Grenade), nameof(Grenade.Explosion))]

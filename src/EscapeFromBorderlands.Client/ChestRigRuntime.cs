@@ -87,6 +87,7 @@ internal static class ChestRigRuntime
         internal readonly HashSet<Shot> Pending = new();
         internal (string Weapon, int FireIndex)? ImpactKey;
         internal HashSet<(string Weapon, int FireIndex)>? ExtraImpactKeys;
+        internal int NetworkPending;
         internal float Created, FinishedAt = -1f;
     }
 
@@ -210,7 +211,7 @@ internal static class ChestRigRuntime
             try
             {
                 foreach (var volley in Volleys)
-                    if (volley.FinishedAt >= 0 && now - volley.FinishedAt >= .1f || now - volley.Created > 30f)
+                    if (volley.NetworkPending == 0 && volley.FinishedAt >= 0 && now - volley.FinishedAt >= .1f || now - volley.Created > 30f)
                         FinishedVolleys.Add(volley);
                 foreach (var volley in FinishedVolleys)
                     FinishVolley(volley);
@@ -818,8 +819,12 @@ internal static class ChestRigRuntime
             }
         }
 
-        if (!killed)
-            return;
+        if (killed)
+            Kill(s, p, w);
+    }
+
+    internal static void Kill(State s, Player p, Weapon w)
+    {
         if (s.Key == "TR16-1" && ActorCapabilities.UsesStamina(p) && w.Mods.Any(m => m is Silencer) && s.Ready)
         {
             RestoreArms(p, .3f);

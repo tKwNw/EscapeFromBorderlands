@@ -103,11 +103,12 @@ internal static class ReusableGrenadeRuntime
         if (actor is not null && item is ThrowWeap && (!IsReusable(item) || Remaining(item) > 0))
             Charges.Pin(actor.ProfileId, item.Id);
     }
-    internal static ThrowWeap ProjectileItem(ThrowWeap source)
+    internal static ThrowWeap ProjectileItem(ThrowWeap source, Vector3 position, Quaternion rotation, Vector3 force)
     {
         if (!RarityResolver.TryGetDefinition(source, out var definition) || definition.GrenadeChargesPerRaid <= 0)
             return source;
-        return LegendaryGrenadeEffects.Projectile(RarityResolver.Resolve(source, definition));
+        var id = FikaSync.ThrowId(source.Id) ?? (FikaCompatibility.NetworkRaid ? FikaProjectileId.Throw(source.Id, position, rotation, force) : null);
+        return LegendaryGrenadeEffects.Projectile(RarityResolver.Resolve(source, definition), projectileId: id);
     }
     internal static IExplosiveItem Explosion(IExplosiveItem source, Item original) => LegendaryGrenadeEffects.Explosion(source, original);
     internal static bool Release(Player.BaseGrenadeHandsController controller, float prewarm, Vector3 position, Quaternion rotation, Vector3 force, bool lowThrow)
@@ -129,7 +130,9 @@ internal static class ReusableGrenadeRuntime
         // Reuse its identity for the private reservation; projectile/item IDs
         // remain native and no reservation string or GUID needs allocating.
         var token = state;
-        if (!Charges.ReserveToken(source.Id, definition.GrenadeChargesPerRaid, token, LegendaryGrenadeSettings.Interval(definition)))
+        var replica = FikaCompatibility.Observed(p);
+        var interval = LegendaryGrenadeSettings.Interval(definition);
+        if (!replica && !Charges.ReserveToken(source.Id, definition.GrenadeChargesPerRaid, token, interval))
             return true;
         trace.Phase(0);
         var spawned = false;
@@ -145,15 +148,33 @@ internal static class ReusableGrenadeRuntime
             // not depend on a separate factory postfix being entered on Mono.
             LegendaryGrenadeEffects.Created(grenade, grenade.WeaponSource, p.ProfileId);
             spawned = true;
-            Charges.FinishToken(source.Id, token, true);
+            if (replica)
+            {
+                if (FikaSync.ThrowId(source.Id) == null)
+                    Charges.RecordReplica(source.Id, definition.GrenadeChargesPerRaid, interval);
+            }
+            else if (Charges.FinishToken(source.Id, token, true))
+                FikaSync.Charge(p, source);
             trace.Phase(2);
             LegendaryGrenadeEffects.BindSmoke(controller, grenade);
             trace.Phase(3);
-            Charges.Pin(p.ProfileId, source.Id);
-            GrenadeBuffs.Thrown(p, definition);
-            p.ExecuteSkill(GrenadeThrowSkill.For(p));
-            trace.Phase(4);
-            p.Physical.OnThrow(lowThrow);
+            if (!replica)
+            {
+                if (FikaCompatibility.NetworkRaid && Charges.Remaining(source.Id, definition.GrenadeChargesPerRaid, interval) == 0)
+                {
+                    // No discard event will clear the spent selection.
+                    Charges.Unpin(p.ProfileId, source.Id);
+                    var equipment = p.InventoryController.Inventory.Equipment;
+                    if (equipment.TopPriorityGrenade?.Id == source.Id)
+                        equipment.TopPriorityGrenade = null;
+                }
+                else
+                    Charges.Pin(p.ProfileId, source.Id);
+                GrenadeBuffs.Thrown(p, definition);
+                p.ExecuteSkill(GrenadeThrowSkill.For(p));
+                trace.Phase(4);
+                p.Physical.OnThrow(lowThrow);
+            }
             if (GrenadeControllerAccess.Parts(controller) is Transform[] parts)
                 foreach (var part in parts)
                     if (part != null)
@@ -175,7 +196,7 @@ internal static class ReusableGrenadeRuntime
         }
         finally
         {
-            if (!spawned)
+            if (!replica && !spawned)
                 Charges.FinishToken(source!.Id, token, false);
         }
         return true;
@@ -224,6 +245,9 @@ internal static class ReusableGrenadeProjectilePatch
             yield return instruction;
             if (instruction.operand is MethodInfo method && method.Name == "get_Item" && method.ReturnType == typeof(ThrowWeap))
             {
+                yield return new CodeInstruction(OpCodes.Ldarg_1);
+                yield return new CodeInstruction(OpCodes.Ldarg_2);
+                yield return new CodeInstruction(OpCodes.Ldarg_3);
                 yield return new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(ReusableGrenadeRuntime), nameof(ReusableGrenadeRuntime.ProjectileItem)));
                 count++;
             }

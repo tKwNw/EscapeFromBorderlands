@@ -568,10 +568,8 @@ internal static partial class BodyArmor
         if (s.Effect == ArmorEffect.BlackLedger && impact?.Round is { } counted)
             counted.Counted = true;
     }
-    internal static void Dealt(State s, Player victim, EBodyPart part, in DamageInfo hit, float lost, Impact? impact)
+    internal static void ConsumeContact(State s, Impact? impact)
     {
-        if (SecondaryDamage || lost <= 0 || !Direct(in hit) || !AdvancedMeleeRuntime.Enemy(s.Player, victim))
-            return;
         if (impact?.Diamond == true)
         {
             s.Shield = 0;
@@ -583,11 +581,17 @@ internal static partial class BodyArmor
         {
             s.Charges = 0;
             s.Window = 0;
-            if (!victim.ActiveHealthController.IsAlive)
-                Heal(s, 20);
         }
         if (impact?.MeleeReserve == true)
             s.Reserve = 0;
+    }
+    internal static void Dealt(State s, Player victim, EBodyPart part, in DamageInfo hit, float lost, Impact? impact, bool? confirmedKill = null)
+    {
+        if (SecondaryDamage || lost <= 0 || !Direct(in hit) || !AdvancedMeleeRuntime.Enemy(s.Player, victim))
+            return;
+        ConsumeContact(s, impact);
+        if (impact?.RedRoom == true && (confirmedKill ?? !victim.ActiveHealthController.IsAlive))
+            Heal(s, 20);
         if (impact?.Mutual == true)
         {
             HealTorso(s, Math.Min(25, .5f * lost));

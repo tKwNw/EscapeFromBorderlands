@@ -204,7 +204,18 @@ internal static partial class BodyArmor
     private static bool Visible(Player from, Player to) => !Physics.Linecast(from.PlayerBones.Head.position, to.PlayerBones.Head.position, (int)LayersMaskController.GrenadeObstaclesColliderMask);
     private static void Retaliate(State s, Player target, float amount)
     {
-        if (SecondaryDamage || amount <= 0 || target.ActiveHealthController?.IsAlive != true)
+        if (SecondaryDamage || amount <= 0)
+            return;
+        if (FikaCompatibility.Observed(target))
+        {
+            FikaSync.Reflect(s.Player, target, amount);
+            return;
+        }
+        NetworkRetaliate(s.Player, target, amount);
+    }
+    internal static void NetworkRetaliate(Player source, Player target, float amount)
+    {
+        if (target.ActiveHealthController?.IsAlive != true)
             return;
         var old = SecondaryDamage;
         SecondaryDamage = true;
@@ -215,10 +226,10 @@ internal static partial class BodyArmor
                 DamageType = EDamageType.Impact,
                 Damage = amount,
                 BleedBlock = true,
-                Player = Singleton<GameWorld>.Instance.GetEverExistedBridgeByProfileID(s.Player.ProfileId),
+                Player = Singleton<GameWorld>.Instance.GetEverExistedBridgeByProfileID(source.ProfileId),
                 HitPoint = target.PlayerBones.BodyTransform.position,
-                Direction = target.Position - s.Player.Position,
-                MasterOrigin = s.Player.Position
+                Direction = target.Position - source.Position,
+                MasterOrigin = source.Position
             };
             target.ApplyDamageInfo(hit, EBodyPart.Chest, EBodyPartColliderType.RibcageUp, 0);
         }
@@ -227,6 +238,7 @@ internal static partial class BodyArmor
             SecondaryDamage = old;
         }
     }
+    internal static void NetworkSlow(Player target) => Slows[target] = Time.time + 3;
     private static void Pulse(State s, float radius, float damage)
     {
         if (Singleton<GameWorld>.Instance is not { } world)
@@ -234,7 +246,7 @@ internal static partial class BodyArmor
         // Only event-triggered pulses inspect the raid roster; there is no radius polling.
         var targets = new List<Player>();
         foreach (var actor in world.RegisteredPlayers)
-            if (actor is Player target && target.ActiveHealthController?.IsAlive == true && AdvancedMeleeRuntime.Enemy(s.Player, target) &&
+            if (actor is Player target && (target.ActiveHealthController?.IsAlive == true || FikaCompatibility.Observed(target)) && AdvancedMeleeRuntime.Enemy(s.Player, target) &&
                 (target.Position - s.Player.Position).sqrMagnitude <= radius * radius && Visible(s.Player, target))
                 targets.Add(target);
         foreach (var target in targets)

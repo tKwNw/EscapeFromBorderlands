@@ -113,7 +113,7 @@ internal static class ChestRigFleshHitPatch
             return;
         var profile = __instance.PlayerProfileID;
         var target = CombatActorLookup.Find(world, profile);
-        if (target is null)
+        if (target is null || target.ActiveHealthController is null)
             return;
         var part = __instance.BodyPartType;
         __state = new Hit { Target = target, Part = part, Before = target.ActiveHealthController.GetBodyPartHealth(part, false).Current, Scope = shot };
@@ -122,7 +122,7 @@ internal static class ChestRigFleshHitPatch
     {
         if (__state is not { } h)
             return;
-        if (h.Target.ActiveHealthController.GetBodyPartHealth(h.Part, false).Current < h.Before)
+        if (h.Target.ActiveHealthController is { } health && health.GetBodyPartHealth(h.Part, false).Current < h.Before)
             ChestRigRuntime.FleshHit(h.Scope, h.Target, h.Part, !h.Target.HealthController.IsAlive);
     }
 }

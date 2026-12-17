@@ -329,7 +329,10 @@ internal static class EarpieceRuntime
         }
 
         if (chosen is not null && chosenDefinition is { } d)
+        {
             ReusableGrenadeRuntime.Charges.ReduceRecharge(chosen.Id, d.GrenadeChargesPerRaid, 15, LegendaryGrenadeSettings.Interval(d));
+            FikaSync.Charge(p, chosen);
+        }
     }
 
     internal static void Damaged(Player target, DamageInfo info)

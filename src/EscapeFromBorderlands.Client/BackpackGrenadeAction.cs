@@ -130,7 +130,7 @@ internal static class BackpackGrenadeAction
             // Native quick-use hides the firearm, plays the overhand throw and
             // computes the trajectory from the animated hand and aim direction.
             // The temporary grenade never occupies or removes an inventory item.
-            p.SetInHandsForQuickUse(item, result =>
+            FikaSync.QuickUse(p, item, result =>
             {
                 if (!Live(entry))
                     return;
@@ -358,6 +358,7 @@ internal static class BackpackGrenadeAction
             // Only our temporary, free grenade bypasses the inventory-discard
             // transaction. Position, orientation, force and fuse prewarm are native.
             var grenade = controller.CreateAndRegisterGrenade(position, rotation, force, prewarm);
+            FikaSync.Fireball(entry.Player, entry.Item, position, rotation, force, prewarm);
             entry.State.Record.Cooldown(entry.State.Key, 300f);
             entry.Player.Physical.OnThrow(lowThrow);
             if (GrenadeControllerAccess.Parts(controller) is Transform[] parts)
