@@ -10,8 +10,8 @@ Choose the download that matches your installed SPT version.
 
 | SPT version | EFB version | Full install | Upgrade | Release notes |
 | --- | --- | --- | --- | --- |
-| 4.0.13 | 0.60.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.0-spt-4.0.13/EscapeFromBorderlands_0.60.0_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.0-spt-4.0.13/EscapeFromBorderlands_0.60.0_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.0-spt-4.0.13) |
-| 4.1.6 | 0.61.0 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.0-spt-4.1.6/EscapeFromBorderlands_0.61.0_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.0-spt-4.1.6) |
+| 4.0.13 | 0.60.1 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.1-spt-4.0.13/EscapeFromBorderlands_0.60.1_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.1-spt-4.0.13/EscapeFromBorderlands_0.60.1_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.1-spt-4.0.13) |
+| 4.1.6 | 0.61.1 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.1-spt-4.1.6/EscapeFromBorderlands_0.61.1_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.1-spt-4.1.6/EscapeFromBorderlands_0.61.1_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.1-spt-4.1.6) |
 
 Source branches: [SPT 4.0.13](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.0.13) · [SPT 4.1.6](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.1.6). Each includes its build instructions.
 
@@ -21,10 +21,13 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-- Added **106 Legendary body armor designs** across 39 base armors, with **10 possible bonus effects** and four compatible rolls per item.
-- Body armor abilities use **Ctrl+F** by default; change the binding in F12 → Body armor. [Browse the armor effects](docs/body-armor/README.md).
-- Reduced repeated equipment work and temporary allocations while preserving existing item rolls and integrations. Player-only armor signatures remain inactive on bots.
-- The collection now includes **1,747 Legendary designs**.
+**One download covers single-player and Fika.** Choose the ZIP for your SPT version. Fika is optional and activates automatically when installed.
+
+- Joining players and hosts now share hit and armor information for Legendary effects. Hit and kill bonuses wait for damage confirmation.
+- Reusable grenades share projectile IDs, charges and recharge timers. Fireball, Hot Work Permit and Double Take now send their extra throws or triggers to peers.
+- The update also covers reflected damage, flashes, melee effects, shield wear, Elephant Gun reloads and backpack rewards.
+
+**Fika setup** — Use the same EFB version on the host, all joining clients and any headless instance. Install the server mod on the SPT server. The update passed offline tests. Live co-op and headless raids remain unverified.
 
 ## Legendary equipment
 
