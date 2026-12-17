@@ -21,7 +21,7 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-**One download covers single-player and Fika.** Choose the ZIP for your SPT version. Fika is optional and activates automatically when installed.
+Choose the ZIP for your SPT version. Fika is optional and activates automatically when installed.
 
 - Joining players and hosts now share hit and armor information for Legendary effects. Hit and kill bonuses wait for damage confirmation.
 - Reusable grenades share projectile IDs, charges and recharge timers. Fireball, Hot Work Permit and Double Take now send their extra throws or triggers to peers.
