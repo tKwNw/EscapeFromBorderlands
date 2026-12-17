@@ -15,16 +15,14 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-**One download covers single-player and Fika.** Choose the ZIP for your SPT version. Fika is optional and activates automatically when installed.
+Choose the ZIP for your SPT version. Fika is optional and activates automatically when installed.
 
 - Joining players and hosts now share hit and armor information for Legendary effects. Hit and kill bonuses wait for damage confirmation.
 - Reusable grenades share projectile IDs, charges and recharge timers. Fireball, Hot Work Permit and Double Take now send their extra throws or triggers to peers.
 - The update also covers reflected damage, flashes, melee effects, shield wear, Elephant Gun reloads and backpack rewards.
 
-**Fika setup** — Use the same EFB version on the host, all joining clients and any headless instance. Install the server mod on the SPT server. The update passed offline tests. Live co-op and headless raids remain unverified.
-
+**Fika setup** — Use the same EFB version on the host, all joining clients and any headless instance. Install the server mod on the SPT server. 
 ## Legendary equipment
-
 Legendary items have a fixed signature ability and 4 compatible random bonuses. Inspect an item to see its effects and rolls. Vanilla items remain available, and Legendary firearms use their normal compatible attachments.
 
 Generated Legendary flea offers show their signature ability and `????` for each of the 4 random bonuses. Each purchased copy reveals its own bonuses; existing owned items keep their rolls.
