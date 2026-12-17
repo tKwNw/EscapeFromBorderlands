@@ -27,10 +27,10 @@ internal static class BodyArmorShotPatch
 internal static class BodyArmorCoveredPatch
 {
     private static void Postfix(Player __instance, DamageInfoStruct damageInfo)
-
     {
         if (BodyArmor.CurrentImpact is { } impact && impact.Victim == __instance)
             BodyArmor.AfterArmor(impact, in damageInfo);
+        FikaCompatibility.ArmorResolved(__instance, damageInfo);
     }
 }
 [HarmonyPatch(typeof(Player), nameof(Player.ApplyDamageInfo))]
@@ -38,7 +38,22 @@ internal static class BodyArmorDirectPatch
 {
     private static void Prefix(Player __instance, ref DamageInfoStruct damageInfo, out BodyArmor.Impact? __state)
     {
-        __state = BodyArmor.CurrentImpact?.Victim == __instance ? null : BodyArmor.BeginImpact(__instance, ref damageInfo, "", true);
+        var header = FikaCompatibility.Header(__instance);
+        var round = header == null ? "" : header.From + "/" + header.Item + "/" + header.Round;
+        __state = BodyArmor.CurrentImpact?.Victim == __instance ? null : BodyArmor.BeginImpact(__instance, ref damageInfo, round, true);
+        if (__state != null && header != null && (header.Flags & 1) != 0)
+        {
+            __state.Covered = true;
+            __state.Stopped = (header.Flags & 32) != 0;
+            if (__state.Defender is { } defender && header.To == __instance.ProfileId && header.Section.Length > 0)
+                foreach (var plate in defender.Sections)
+                    if (plate.Item.Id == header.Section)
+                    {
+                        BodyArmor.Covered(defender, plate, in damageInfo, header.Amount);
+                        break;
+                    }
+            BodyArmor.AfterArmor(__state, in damageInfo);
+        }
     }
     private static Exception? Finalizer(BodyArmor.Impact? __state, Exception? __exception)
     {
@@ -204,10 +219,13 @@ internal static class BodyArmorPlateHitPatch
     private static void Prefix(ArmorComponent __instance, EBodyPartColliderType colliderType, EArmorPlateCollider armorPlateCollider, out (float Before, bool Matched) __state) =>
         __state = (__instance.Repairable.Durability, __instance.Repairable.Durability > 0 && __instance.ShotMatches(colliderType, armorPlateCollider));
     private static void Postfix(ArmorComponent __instance, DamageInfoStruct damageInfo, (float Before, bool Matched) __state)
-
     {
-        if (__state.Matched && BodyArmor.ForArmor(__instance) is { } s)
+        if (!__state.Matched)
+            return;
+        if (BodyArmor.ForArmor(__instance) is { } s)
             BodyArmor.Covered(s, __instance, in damageInfo, __state.Before);
+        else
+            FikaCompatibility.Plate(__instance, damageInfo, __state.Before);
     }
 }
 [HarmonyPatch]

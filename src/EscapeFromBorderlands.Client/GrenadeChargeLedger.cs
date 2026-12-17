@@ -112,6 +112,21 @@ internal sealed class GrenadeChargeLedger
             }
         }
     }
+    internal bool Import(string id, int capacity, double interval, int remaining, double seconds)
+    {
+        if (remaining < 0 || remaining > capacity || !(seconds >= 0 && seconds <= interval))
+            return false;
+        lock (Sync)
+        {
+            var e = Get(id, capacity, interval);
+            if (e.Reservation != null)
+                return false;
+            e.Spent = capacity - remaining;
+            e.NextCharge = Clock() + seconds;
+            Advance(e);
+            return true;
+        }
+    }
     internal bool Reserve(string itemId, int capacity, string token, double interval = 180)
         => ReserveToken(itemId, capacity, token, interval);
     internal bool ReserveToken(string itemId, int capacity, object token, double interval = 180)
@@ -165,6 +180,24 @@ internal sealed class GrenadeChargeLedger
             }
             return true;
         }
+    }
+    // A peer may have accelerated recharge (e.g. through a headset kill).
+    // Record an already replicated throw without spending a second local charge.
+    internal void RecordReplica(string itemId, int capacity, double interval)
+    {
+        lock (Sync)
+        {
+            var e = Get(itemId, capacity, interval);
+            if (e.Spent == 0 || e.Spent == e.Capacity)
+                e.NextCharge = Clock() + e.Interval;
+            e.Spent = Math.Min(e.Capacity, e.Spent + 1);
+        }
+    }
+    internal void Unpin(string actorId, string itemId)
+    {
+        lock (Sync)
+            if (Selected.TryGetValue(actorId, out var pinned) && pinned == itemId)
+                Selected.Remove(actorId);
     }
     internal void Pin(string actorId, string itemId)
     {

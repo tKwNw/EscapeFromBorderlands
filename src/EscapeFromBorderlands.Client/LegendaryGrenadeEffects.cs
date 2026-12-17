@@ -29,6 +29,9 @@ internal static class LegendaryGrenadeEffects
         internal float EyewearOutgoing = 1;
         internal RarityResolver.ShotRoll Roll = null!;
         internal string Owner = "", DirectTarget = "";
+        internal string? NetworkId;
+        internal int SmokeIndex;
+        internal string? ChildId(int index) => NetworkId == null ? null : FikaProjectileId.Child(NetworkId, index);
         internal string Key => SmokeChild ? "" : Roll.Definition.RuntimeKey;
         internal float Expires, SmokeStarted = -1f, SmokeUntil;
         internal bool Secondary, SignatureFired, PistolOnly, Landed, FuseReady, SmokeChild, SmokeEnded, SmokeTimerStarted, LandingTimersPrepared;
@@ -190,11 +193,11 @@ internal static class LegendaryGrenadeEffects
         Guid.NewGuid().TryFormat(formatted, out _, "N");
         return new string(formatted.Slice(0, 24));
     }
-    internal static ThrowWeap Projectile(RarityResolver.ShotRoll roll, bool secondary = false)
+    internal static ThrowWeap Projectile(RarityResolver.ShotRoll roll, bool secondary = false, string? projectileId = null)
     {
         DiagnosticPathTrace trace = default;
         DiagnosticPathTrace.Start(ref trace, DiagnosticPathTrace.Path.GrenadeFactory);
-        var baseItem = (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(NewId(), roll.Definition.SourceTemplateId, null);
+        var baseItem = (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(projectileId ?? NewId(), roll.Definition.SourceTemplateId, null);
         trace.Phase(0);
         // Clone only the template for this projectile. Never alter the native database
         // template, or a saved inventory item's stats, to adjust a fuse or smoke life.
@@ -213,7 +216,7 @@ internal static class LegendaryGrenadeEffects
         trace.Phase(1);
         var proxy = new ThrowWeap(baseItem.Id, template);
         trace.Phase(2);
-        StorePayload(proxy.Id, new Payload { Roll = roll.GrenadeSnapshot(), Expires = Time.time + 900f, Secondary = secondary });
+        StorePayload(proxy.Id, new Payload { Roll = roll.GrenadeSnapshot(), Expires = Time.time + 900f, Secondary = secondary, NetworkId = projectileId });
         trace.Phase(3);
         return proxy;
     }
@@ -397,14 +400,16 @@ internal static class LegendaryGrenadeEffects
         using var timing = GrenadeSpikeTrace.Measure(parent, parent.Key == "GR13" ? "M.I.R.V. children" : "secondary grenade");
         var mirv = parent.Key == "GR13";
         var count = mirv ? 3 : 1;
-        var startAngle = UnityEngine.Random.Range(0f, 360f);
+        var random = mirv && parent.NetworkId is { } id ? new System.Random(Convert.ToInt32(id.Substring(0, 7), 16)) : null;
+        float Range(float min, float max) => random == null ? UnityEngine.Random.Range(min, max) : min + (float)random.NextDouble() * (max - min);
+        var startAngle = Range(0f, 360f);
         for (var i = 0; i < count; i++)
         {
             try
             {
                 var item = mirv
-                    ? (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(NewId(), F1, null)
-                    : Projectile(parent.Roll, true);
+                    ? (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(parent.ChildId(i) ?? NewId(), F1, null)
+                    : Projectile(parent.Roll, true, parent.ChildId(3));
                 var pooled = Singleton<ObjectsFactory>.Instance.CreateItem(item, true);
                 GrenadeSettings settings;
                 try
@@ -424,8 +429,8 @@ internal static class LegendaryGrenadeEffects
                 {
                     // A 45-degree ballistic launch targets an approximate 5–10 m
                     // landing radius on level terrain; native bounces remain intact.
-                    var radians = (startAngle + i * 120f + UnityEngine.Random.Range(-40f, 40f)) * Mathf.Deg2Rad;
-                    var speed = Mathf.Sqrt(9.81f * UnityEngine.Random.Range(5f, 10f) / 2f);
+                    var radians = (startAngle + i * 120f + Range(-40f, 40f)) * Mathf.Deg2Rad;
+                    var speed = Mathf.Sqrt(9.81f * Range(5f, 10f) / 2f);
                     var velocity = new Vector3(Mathf.Cos(radians) * speed, speed, Mathf.Sin(radians) * speed);
                     Native.Set(Native.Get(child, "Rigidbody")!, "velocity", velocity);
                     Native.Set(child, "Velocity", velocity);
@@ -460,7 +465,7 @@ internal static class LegendaryGrenadeEffects
                 // Reuse the native flash path for every pulse: cover, facing,
                 // player/AI effects, visuals and sound are evaluated afresh.
                 // No inventory throw/release occurs, so no extra charge is spent.
-                var item = Projectile(parent.Roll, true);
+                var item = Projectile(parent.Roll, true, parent.ChildId(10 + pulse));
                 var pooled = Singleton<ObjectsFactory>.Instance.CreateItem(item, true);
                 GrenadeSettings settings;
                 try
@@ -596,7 +601,7 @@ internal static class LegendaryGrenadeEffects
         using var timing = GrenadeSpikeTrace.Measure(parent, "Trailblazer smoke drop");
         try
         {
-            var item = (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(NewId(), M18, null);
+            var item = (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(parent.ChildId(100 + parent.SmokeIndex++) ?? NewId(), M18, null);
             StorePayload(item.Id, new Payload { Roll = parent.Roll.GrenadeSnapshot(), Owner = parent.Owner, SmokeChild = true, Expires = Time.time + 900f });
             var pooled = Singleton<ObjectsFactory>.Instance.CreateItem(item, true);
             GrenadeSettings settings;

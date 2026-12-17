@@ -407,8 +407,13 @@ internal static partial class Headwear
             if (range > 15 || Linecast.Invoke(null, new object[] { origin, target.PlayerBones.Head.position, (int)LayerMaskClass.GrenadeObstaclesColliderMask }) is true)
                 continue;
             var strength = Mathf.Max(.15f, (1 - range / 15) * Mathf.Max(.2f, Vector3.Dot(delta.normalized, target.LookDirection)));
-            target.ActiveHealthController.DoStun(5, strength);
-            target.ActiveHealthController.DoBurnEyes(origin, strength, strength, 5);
+            if (target.ActiveHealthController is not { } health)
+            {
+                FikaSync.Flash(p, target, origin, strength, true);
+                continue;
+            }
+            health.DoStun(5, strength);
+            health.DoBurnEyes(origin, strength, strength, 5);
             if (target.AIData?.BotOwner is { BotState: EBotState.Active } bot)
                 bot.FlashGrenade.AddBlindEffect(5 * strength, origin);
         }

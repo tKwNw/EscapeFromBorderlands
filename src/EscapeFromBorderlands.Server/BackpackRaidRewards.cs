@@ -17,7 +17,7 @@ internal static class BackpackRaidRewards
     private static SaveServer _saves = null!;
     private static Dictionary<string, string> _bags = [];
     private static SPTarkov.Server.Core.Models.Eft.Common.ExpTable[] _experienceTable = [];
-    private static readonly HashSet<string> Awarded = new(StringComparer.Ordinal);
+    private static readonly RaidRewardClaims Awarded = new();
     private static bool _installed;
     private static readonly ConcurrentDictionary<MongoId, bool> PendingHealing = new();
 
@@ -35,7 +35,7 @@ internal static class BackpackRaidRewards
         saves.AddBeforeSaveCallback("EscapeFromBorderlands.Backpacks", BeforeSave);
         new Harmony("com.tkw.escapefromborderlands.server.backpacks").Patch(
     AccessTools.Method(typeof(LocationLifecycleService), nameof(LocationLifecycleService.EndLocalRaid)),
-    prefix: new HarmonyMethod(typeof(BackpackRaidRewards), nameof(Before)),
+    prefix: RewardPrefix(),
     finalizer: new HarmonyMethod(typeof(BackpackRaidRewards), nameof(Finished)));
     }
 
@@ -47,6 +47,23 @@ internal static class BackpackRaidRewards
 
     private static string? Bag(EndLocalRaidRequestData request) => request.Results?.Profile?.Inventory?.Items?
         .FirstOrDefault(i => i.SlotId == "Backpack")?.Template.ToString();
+
+    // Fika skips the original for spectators and missing match members.
+    // A state-changing prefix sorted after its gate is skipped with it.
+    private static HarmonyMethod RewardPrefix()
+    {
+        var fika = AppDomain.CurrentDomain.GetAssemblies().Any(a =>
+            a.GetType("FikaServer.Overrides.Services.EndLocalRaidOverride") != null);
+        return fika ? new HarmonyMethod(typeof(BackpackRaidRewards), nameof(BeforeFika)) { priority = Priority.Last }
+            : new HarmonyMethod(typeof(BackpackRaidRewards), nameof(Before));
+    }
+
+    private static bool BeforeFika(MongoId sessionId, EndLocalRaidRequestData request, bool __runOriginal)
+    {
+        if (__runOriginal)
+            Before(sessionId, request);
+        return true;
+    }
 
     private static void Before(MongoId sessionId, EndLocalRaidRequestData request)
     {
@@ -74,13 +91,8 @@ internal static class BackpackRaidRewards
         if (profile?.Info?.Experience is not { } experience || oldExperience is null)
             return;
         var earned = Math.Max(0, experience - oldExperience.Value);
-        if (earned == 0 || !Awarded.Add(sessionId + ":" + raidToken))
+        if (earned == 0 || !Awarded.TryClaim(sessionId.ToString(), raidToken))
             return;
-        if (Awarded.Count > 4096)
-        {
-            Awarded.Clear();
-            Awarded.Add(sessionId + ":" + raidToken);
-        }
         profile.Info.Experience = (int)Math.Min(int.MaxValue, experience + Math.Floor(earned * .5d));
         profile.Info.Level = profile.CalculateLevel(_experienceTable);
     }

@@ -92,6 +92,7 @@ internal static class LegendaryMeleeHealthPatch
     {
         if (wasAlive)
             AdvancedMeleeRuntime.IncomingHit(health.Player, info, actual);
+        FikaSync.MeleeImpact(health.Player, part, info, actual, wasAlive);
         MeleeRuntime.OnDamage(health.Player, part, info, actual, wasAlive);
     }
 }

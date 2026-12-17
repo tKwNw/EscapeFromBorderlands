@@ -157,6 +157,31 @@ internal static class LegendaryGrenadeFlashPatch
     private static bool Prefix(List<IPlayerOwner> players, Dictionary<IPlayerOwner, GStruct230> playerEmitterCaches, Vector3 emitterPosition, Vector3 blindnessSettings, Vector3 contusionSettings)
     {
         var payload = LegendaryGrenadeEffects.CurrentExplosion;
+        // A remote network health controller cannot run DoStun locally.
+        // Use the native exposure cache for shooter-side flash triggers only.
+        if (FikaCompatibility.NetworkRaid && ChestRigCombat.FlashOwner is { } owner &&
+            Singleton<GameWorld>.Instance?.MainPlayer?.ProfileId == owner)
+        {
+            foreach (var remote in players)
+            {
+                if (!playerEmitterCaches.TryGetValue(remote, out var exposure) ||
+                    (!exposure.TryToApplyStun && !exposure.TryToApplyBurnEyes))
+                    continue;
+                var actor = GrenadeBuffs.Find(remote.iPlayer.ProfileId);
+                if (actor == null || !FikaCompatibility.Observed(actor) || actor.HealthController?.IsAlive != true ||
+                    actor.PlayerBones?.Head == null)
+                    continue;
+                var strength = Mathf.InverseLerp(blindnessSettings.y, blindnessSettings.x, exposure.Distance) *
+                    Mathf.Clamp01(Vector3.Dot(exposure.DirectionToEmitter, remote.iPlayer.LookDirection));
+                if (strength <= 0 || Physics.Linecast(emitterPosition, actor.PlayerBones.Head.position,
+                    (int)LayerMaskClass.GrenadeObstaclesColliderMask))
+                    continue;
+                if (exposure.TryToApplyStun)
+                    ChestRigCombat.Flash(actor, blindnessSettings.z * strength * actor.BlindnessDuration);
+                if (exposure.TryToApplyBurnEyes && payload != null && actor.HealthController.DamageCoeff > 0)
+                    GrenadeBuffs.Flashed(payload, actor);
+            }
+        }
         if (payload == null)
             return true;
         DiagnosticPathTrace trace = default;

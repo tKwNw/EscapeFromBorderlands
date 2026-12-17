@@ -425,7 +425,7 @@ internal static partial class AdvancedMeleeRuntime
             extra.Weapon = null;
             extra.Damage = e.ChestSlashStomachDamage;
             extra.BleedBlock = true;
-            target.ActiveHealthController.ApplyDamage(EBodyPart.Stomach, e.ChestSlashStomachDamage, extra);
+            target.ActiveHealthController?.ApplyDamage(EBodyPart.Stomach, e.ChestSlashStomachDamage, extra);
         }
     }
 
