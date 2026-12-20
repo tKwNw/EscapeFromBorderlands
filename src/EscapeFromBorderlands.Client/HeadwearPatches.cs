@@ -113,7 +113,7 @@ internal static class HatArmorImpact
     {
         __state = Impact;
         var s = Headwear.ForArmor(__instance);
-        Impact = (__instance, s, Headwear.ImmuneArmor(__instance, damageInfo) ? 0 : s is not null ? Headwear.Wear(s, __instance, damageInfo) : 1);
+        Impact = (__instance, s, Headwear.ImmuneArmor(__instance, damageInfo) ? 0 : s is not null ? Headwear.Wear(s, __instance, damageInfo) : FikaSync.ChargedWear(__instance, in damageInfo));
     }
 
     private static void Postfix(ArmorComponent __instance, ref DamageInfoStruct damageInfo)
@@ -180,9 +180,11 @@ internal static class HatRicochet
 
     private static Vector3 Chance(Vector3 original, ArmorComponent armor)
     {
-        if (original.x <= 0 || Headwear.ForArmor(armor) is not { } s || !Headwear.Section(s, armor.Item))
+        if (original.x <= 0)
             return original;
-        var factor = Headwear.Factor(s, HatStat.Ricochet);
+        var factor = Headwear.ForArmor(armor) is { } s
+            ? (Headwear.Section(s, armor.Item) ? Headwear.Factor(s, HatStat.Ricochet) : 1)
+            : FikaSync.RemoteRicochet(armor);
         if (factor != 1)
         {
             original.x = Math.Min(.99f, original.x * factor);

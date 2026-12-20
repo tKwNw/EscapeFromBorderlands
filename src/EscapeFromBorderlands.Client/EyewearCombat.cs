@@ -62,10 +62,10 @@ internal static partial class Eyewear
         {
             foreach (var shot in PendingCopies)
                 SessionCleanup.Run("eyewear delayed projectile", shot, static value =>
-           {
-               LegendaryRuntime.Release(value);
-               EftBulletClass.Release(value);
-           });
+{
+    LegendaryRuntime.Release(value);
+    EftBulletClass.Release(value);
+});
         }
         finally
         {
@@ -138,7 +138,6 @@ internal static partial class Eyewear
             count = remainingBeforeShot ?? LegendaryRuntime.RemainingAmmo(weapon) + 1;
             var magazine = weapon.GetCurrentMagazine()?.Id ?? "";
             if (magazine != state.CombatMagazine || count > state.LastAmmoCount)
-
             {
                 state.MagazineShots = 0;
                 state.CombatMagazine = magazine;
@@ -200,8 +199,9 @@ internal static partial class Eyewear
             return;
         shot.Damage *= scope.Damage;
         if (scope.Explosive && fragmentIndex == 0 && application.ExplosionDamageFactor <= 0 && ChestRigRuntime.CurrentShot?.Bonuses.DoubleExplosive != true)
-
         {
+            if (FikaTransport.Ready)
+                FikaSync.Launch(shot, 1.5f, source: 2);
             ImpactExplosions[shot] = 1;
             scope.State.Charges = 0;
             scope.State.Cool(60);
@@ -296,7 +296,7 @@ internal static partial class Eyewear
     internal static void Impact(EftBulletClass shot)
     {
         if (ImpactExplosions.Count != 0 && ImpactExplosions.Remove(shot))
-            ProjectileImpactExplosion.Trigger(shot, .35f, 1.5f);
+            ProjectileImpactExplosion.Trigger(shot, .35f, 1.5f, source: 2);
     }
     internal static void Miss(EftBulletClass shot)
     {
@@ -346,13 +346,11 @@ internal static partial class Eyewear
         if (hit.Player?.iPlayer is not Player enemy || !AdvancedMeleeRuntime.Enemy(state.Player, enemy))
             return;
         if (state.Key == "EW028" && hit.DamageType == EDamageType.Bullet && hit.Weapon is Weapon && state.Ready)
-
         {
             state.AttackerId = enemy.ProfileId;
             state.Buff(6, 35);
         }
         if (state.Key == "EW025" && state.Ready && (state.Player.Position - enemy.Position).sqrMagnitude <= 25)
-
         {
             HealMostInjured(state, 50);
             state.Buff(3, 300);
@@ -367,13 +365,14 @@ internal static partial class Eyewear
         state.Cool(60);
         FlashAt(state, hit.HitPoint, 4);
     }
-    internal static void FlashAt(State state, Vector3 origin, float radius, bool ownerImmune = false, Vector3? direction = null, float coneDot = -1)
+    private static void FlashAt(State state, Vector3 origin, float radius, Vector3? direction = null, float coneDot = -1)
     {
         if (PlayerRefresh.ActiveWorld(Singleton<GameWorld>.Instance) is not { } world)
             return;
+        LegendaryExplosionFx.FlashCue(origin);
         foreach (var candidate in world.RegisteredPlayers)
         {
-            if (candidate is not Player target || target.HealthController?.IsAlive != true || ownerImmune && target == state.Player || Headwear.FlashImmune(target))
+            if (candidate is not Player target || target.HealthController?.IsAlive != true || target == state.Player || target.ProfileId == state.Player.ProfileId || Headwear.FlashImmune(target))
                 continue;
             var toTarget = target.PlayerBones.Head.position - origin;
             var squared = toTarget.sqrMagnitude;
@@ -391,7 +390,7 @@ internal static partial class Eyewear
             health.DoStun(5, strength);
             health.DoBurnEyes(origin, strength, strength, 5);
             if (target.AIData?.BotOwner is { BotState: EBotState.Active } bot)
-                bot.FlashGrenade.AddBlindEffect(5 * strength, origin);
+                bot.FlashGrenade.AddBlindEffect(GrenadeFlashWork.BotBlindSeconds(5f, strength), origin);
         }
     }
 }
@@ -428,6 +427,15 @@ internal static class EyewearDamagePatch
         if (DepthGeneration != EyewearDamageSources.Generation)
             Reset();
         var outgoing = EyewearDamageSources.OutgoingForDamage(in damageInfo);
+        if (outgoing == 1 && FikaTransport.Ready && FikaCompatibility.Header(__instance.Player) is { } header &&
+            header.Item == damageInfo.Weapon?.Id && header.Index == damageInfo.FireIndex &&
+            header.From == damageInfo.Player?.iPlayer.ProfileId)
+        {
+            if ((header.Flags & FikaSync.Retained) != 0)
+                outgoing = .15f;
+            else if ((header.Flags & FikaSync.Vizier) != 0 && damageInfo.Weapon is Weapon)
+                outgoing = .7f;
+        }
         __state = new Context { PreviousDepth = Depth++, PreviousOwner = EyewearDamageSources.Owner, PreviousSource = EyewearDamageSources.BeginNative(outgoing) };
         var shooter = damageInfo.Player?.iPlayer as Player;
         if (shooter is not null)
@@ -436,7 +444,6 @@ internal static class EyewearDamagePatch
             return;
         var state = Eyewear.Get(__instance.Player);
         if (state is not null && Eyewear.ImmuneDamage(state, in damageInfo))
-
         {
             damage = 0;
             damageInfo.Damage = 0;
@@ -448,7 +455,6 @@ internal static class EyewearDamagePatch
             Eyewear.Get(shooter) is { Key: "EW028", Active: true } recorder && recorder.AttackerId == __instance.Player.ProfileId)
             damage *= 1.25f;
         if (state is { Key: "EW025" or "EW028" })
-
         {
             __state.State = state;
             __state.Health = __instance.GetBodyPartHealth(EBodyPart.Common, false).Current;
@@ -480,7 +486,6 @@ internal static class EyewearIncomingGatePatch
 internal static class EyewearEnemyHitPatch
 {
     private static void Prefix(DamageInfoStruct damageInfo, out (Player? Owner, int Generation) __state)
-
     {
         __state = (EyewearDamageSources.Owner, EyewearDamageSources.Generation);
         EyewearDamageSources.Owner = damageInfo.Player?.iPlayer as Player;
@@ -495,7 +500,6 @@ internal static class EyewearEnemyHitPatch
             Eyewear.Damaged(state, in damageInfo);
     }
     private static Exception? Finalizer((Player? Owner, int Generation) __state, Exception? __exception)
-
     {
         if (__state.Generation == EyewearDamageSources.Generation)
             EyewearDamageSources.Owner = __state.Owner;
@@ -517,7 +521,6 @@ internal static class EyewearBackplatePatch
         damageInfo.Damage *= 3;
     }
     private static Exception? Finalizer((bool Active, int Generation) __state, Exception? __exception)
-
     {
         if (__state.Generation == EyewearDamageSources.Generation)
             Active = __state.Active;
@@ -544,7 +547,6 @@ internal static class EyewearArmorContextPatch
             Scale = 0;
     }
     private static Exception? Finalizer(Context __state, Exception? __exception)
-
     {
         if (__state.Generation == EyewearDamageSources.Generation)
         {
@@ -577,7 +579,6 @@ internal static class EyewearExplosionArmorPatch
 internal static class EyewearContusionPatch
 {
     private static bool Prefix(ActiveHealthController __instance, ref float __0)
-
     {
         var state = Eyewear.Get(__instance.Player);
         if (state?.Key == "EW004")
@@ -610,7 +611,6 @@ internal static class EyewearPainPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(ActiveHealthController).GetNestedType("Pain", BindingFlags.Public | BindingFlags.NonPublic), "Started");
     private static bool Prefix(ActiveHealthController.GClass3008 __instance)
-
     {
         if (Eyewear.Get(__instance.HealthController.Player) is not { Key: "EW004" })
             return true;

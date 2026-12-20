@@ -109,7 +109,10 @@ internal static class FikaTransport
         try
         {
             var packet = Activator.CreateInstance(envelope!);
-            data!.SetValue(packet, JsonConvert.SerializeObject(msg, Formatting.None));
+            var json = JsonConvert.SerializeObject(msg, Formatting.None);
+            if (json.Length > 1024)
+                return false;
+            data!.SetValue(packet, json);
             // Host performs sender checks before forwarding. Do not ask the
             // underlying client to broadcast arbitrary data automatically.
             send!.Invoke(manager, new[] { packet, ordered, (object)false });

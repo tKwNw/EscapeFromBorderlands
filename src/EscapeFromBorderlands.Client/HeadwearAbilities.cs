@@ -156,12 +156,20 @@ internal static partial class Headwear
     private static Task Load(Item item) => Singleton<PoolManagerClass>.Instance.LoadBundlesAndCreatePools(
         PoolManagerClass.PoolsCategory.Raid, PoolManagerClass.AssemblyType.Local,
         item.GetAllItems().Select(i => i.Prefab).Distinct().ToArray(), JobPriorityClass.Low, ct: default);
-    private static void PrepareWeapon(GameWorld world, State s, bool launcher)
+    internal static bool Launcher(Weapon gun) => gun.StringTemplateId == Rshg;
+    internal static Weapon Replica(bool launcher, string id, out Task load)
+    {
+        var weapon = CreateSummon(launcher, id, out _);
+        load = Load(weapon);
+        return weapon;
+    }
+    private static Weapon CreateSummon(bool launcher, string? id, out int capacity)
     {
         var factory = Singleton<ItemFactoryClass>.Instance;
         var weapon = factory.GetPresetItem(launcher ? Rshg : Rsh) as Weapon ?? throw new InvalidOperationException("Native firearm preset unavailable.");
+        if (id != null)
+            AccessTools.Field(typeof(Item), "<Id>k__BackingField").SetValue(weapon, id);
         AttachPrivateOwner(weapon);
-        int capacity;
         if (launcher)
         {
             if (weapon is not RocketLauncherItemClass || weapon.Chambers.FirstOrDefault() is not { } chamber)
@@ -182,6 +190,12 @@ internal static partial class Headwear
             cylinder.SetNotEmptyCamoraAsActive();
             capacity = cylinder.Camoras.Length;
         }
+        return weapon;
+    }
+    private static void PrepareWeapon(GameWorld world, State s, bool launcher)
+    {
+        var weapon = CreateSummon(launcher, null, out var capacity);
+        FikaSync.Announce(s, weapon);
         var asset = Load(weapon);
         Pending = s;
         world.StartCoroutine(Draw(world, s, weapon, capacity, asset));
@@ -237,6 +251,21 @@ internal static partial class Headwear
             if (load.IsFaulted)
                 Plugin.LogSource.LogWarning($"EFB temporary weapon assets: {load.Exception?.GetBaseException().Message}");
             yield break;
+        }
+        if (FikaCompatibility.NetworkRaid)
+        {
+            var deadline = Time.time + 15;
+            while (Pending == s && FikaTransport.Ready && RequestValid(world, s) &&
+                !FikaSync.Prepared(s.Player, gun) && Time.time < deadline)
+                yield return null;
+            if (Pending != s)
+                yield break;
+            if (!FikaTransport.Ready || !RequestValid(world, s) || !FikaSync.Prepared(s.Player, gun))
+            {
+                Pending = null;
+                Plugin.LogSource.LogWarning("EFB temporary draw canceled before changing hands. Replica preparation incomplete.");
+                yield break;
+            }
         }
         // Keep one requested draw through a short native hands transition.
         // A different hat, inventory interaction or raid end cancels it.
@@ -327,13 +356,34 @@ internal static partial class Headwear
         AdvancedLegendaryActions.DeploySmokeAt(s.Player, s.Player.Position + Vector3.up * .15f, duration, instant: true);
     private static void PrepareGrenades(GameWorld world, State s)
     {
-        if (M67World != world || M67Load is null || M67Load.IsFaulted)
+        EnsureIvanAssets(world);
+        Pending = s;
+        world.StartCoroutine(ThrowSix(world, s, M67Load!));
+    }
+    private static void EnsureIvanAssets(GameWorld world)
+    {
+        if (M67World != world || M67Load is null || M67Load.IsFaulted || M67Load.IsCanceled)
         {
             M67World = world;
             M67Load = Load(Singleton<ItemFactoryClass>.Instance.CreateItem(NewId(), M67, null));
         }
-        Pending = s;
-        world.StartCoroutine(ThrowSix(world, s, M67Load));
+    }
+    internal static void ReceiveIvan(FikaMessage message, Player owner)
+    {
+        if (Singleton<GameWorld>.Instance is not { } world || message.Flags is < 1 or > 63)
+            return;
+        EnsureIvanAssets(world);
+        world.StartCoroutine(ReplayIvan(world, owner, message, M67Load!));
+    }
+    private static IEnumerator ReplayIvan(GameWorld world, Player owner, FikaMessage message, Task load)
+    {
+        var deadline = Time.time + 10f;
+        while (!load.IsCompleted && Time.time < deadline && M67World == world)
+            yield return null;
+        if (owner == null || M67World != world || Singleton<GameWorld>.Instance != world ||
+            load != M67Load || load.Status != TaskStatus.RanToCompletion)
+            yield break;
+        LaunchIvan(world, owner, message.Position, message.Id, message.Flags);
     }
     private static IEnumerator ThrowSix(GameWorld world, State s, Task load)
     {
@@ -343,16 +393,36 @@ internal static partial class Headwear
         if (Pending != s)
             yield break;
         Pending = null;
-        if (!RequestValid(world, s) || load.Status != TaskStatus.RanToCompletion || world.GrenadeFactory is not { } factory)
+        if (!RequestValid(world, s) || load.Status != TaskStatus.RanToCompletion)
             yield break;
         var owner = s.Player;
         var position = owner.Position;
+        var message = FikaTransport.Ready ? FikaSync.Message(FikaEventKind.CrazyIvan, owner) : null;
+        var mask = LaunchIvan(world, owner, position, message?.Id, 63);
+        if (mask == 0)
+            yield break;
+        s.Cool(600);
+        if (message == null)
+            yield break;
+        message.X = position.x;
+        message.Y = position.y;
+        message.Z = position.z;
+        message.Flags = mask;
+        FikaTransport.Send(message);
+    }
+    private static int LaunchIvan(GameWorld world, Player owner, Vector3 position, string? parent, int mask)
+    {
+        if (world.GrenadeFactory is not { } factory)
+            return 0;
         var spawned = 0;
         for (var i = 0; i < 6; i++)
         {
+            if ((mask & (1 << i)) == 0)
+                continue;
             try
             {
-                var item = (ThrowWeapItemClass)Singleton<ItemFactoryClass>.Instance.CreateItem(NewId(), M67, null);
+                var item = (ThrowWeapItemClass)Singleton<ItemFactoryClass>.Instance.CreateItem(
+                    parent == null ? NewId() : FikaProjectileId.Child(parent, 20 + i), M67, null);
                 var pooled = Singleton<PoolManagerClass>.Instance.CreateItem(item, true);
                 GrenadeSettings settings;
                 try
@@ -371,17 +441,16 @@ internal static partial class Headwear
                 Native.Set(g, "Velocity", velocity);
                 GrenadeSafety[item.Id] = owner.ProfileId;
                 world.RegisterGrenade(g);
+                spawned |= 1 << i;
                 if (Singleton<BotEventHandler>.Instantiated)
                     Native.Call(Singleton<BotEventHandler>.Instance, "ThrowGrenade", g, start, velocity, .5f);
-                spawned++;
             }
             catch (Exception e)
             {
                 Plugin.LogSource.LogWarning("EFB Crazy Ivan: " + e.Message);
             }
         }
-        if (spawned > 0)
-            s.Cool(600);
+        return spawned;
     }
     private static (Vector3 Start, Vector3 Velocity) CrazyIvanToss(Vector3 origin, int index)
     {
@@ -398,9 +467,11 @@ internal static partial class Headwear
         if (world is null || Linecast is null)
             return false;
         var origin = p.PlayerBones.Head.position;
+        // Keep the burst above the camera without shifting the actual 15 m pulse.
+        LegendaryExplosionFx.FlashCue(origin + Vector3.up * .45f);
         foreach (var candidate in world.RegisteredPlayers)
         {
-            if (candidate is not Player target || target.HealthController?.IsAlive != true || !AdvancedMeleeRuntime.Enemy(p, target) || Is(target, "HW046-3"))
+            if (candidate is not Player target || target.HealthController?.IsAlive != true || target.ProfileId == p.ProfileId || !AdvancedMeleeRuntime.Enemy(p, target) || Is(target, "HW046-3"))
                 continue;
             var delta = origin - target.PlayerBones.Head.position;
             var range = delta.magnitude;
@@ -415,7 +486,7 @@ internal static partial class Headwear
             health.DoStun(5, strength);
             health.DoBurnEyes(origin, strength, strength, 5);
             if (target.AIData?.BotOwner is { BotState: EBotState.Active } bot)
-                bot.FlashGrenade.AddBlindEffect(5 * strength, origin);
+                bot.FlashGrenade.AddBlindEffect(GrenadeFlashWork.BotBlindSeconds(5f, strength), origin);
         }
         return true;
     }
@@ -487,7 +558,6 @@ internal static class HatExplosion
     private static void Prefix(Grenade grenade, Item originalWeaponItem, ref IExplosiveItem grenadeItem, out (string?, bool) __state) =>
         __state = Headwear.BeginExplosion(grenade, originalWeaponItem, ref grenadeItem);
     private static Exception? Finalizer((string?, bool) __state, Exception? __exception)
-
     {
         Headwear.EndExplosion(__state);
         return __exception;

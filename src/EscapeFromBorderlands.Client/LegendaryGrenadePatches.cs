@@ -41,7 +41,6 @@ internal static class LegendaryGrenadeSignaturePatch
     }
     private static void Postfix(Grenade grenade, Item originalWeaponItem, Vector3 grenadePosition) => LegendaryGrenadeEffects.Detonated(grenade, originalWeaponItem, grenadePosition);
     private static Exception? Finalizer(LegendaryGrenadeEffects.Payload? __state, Exception? __exception)
-
     {
         LegendaryGrenadeEffects.CurrentExplosion = __state;
         return __exception;
@@ -215,7 +214,7 @@ internal static class LegendaryGrenadeFlashPatch
                 if (sound > 0f)
                     bot.FlashGrenade.AddSoundEffect(duration * sound, emitterPosition);
                 if (visual > 0f)
-                    bot.FlashGrenade.AddBlindEffect(duration * visual, emitterPosition);
+                    bot.FlashGrenade.AddBlindEffect(GrenadeFlashWork.BotBlindSeconds(duration, visual), emitterPosition);
             }
             trace.Phase(2);
             if (visual > 0f)
@@ -240,7 +239,6 @@ internal static class LegendaryGrenadeFlashPatch
 internal static class LegendaryGrenadeFlashedPatch
 {
     private static void Postfix(ActiveHealthController __instance, float normalTime, float maxTime)
-
     {
         if (__instance.DamageCoeff > 0f && normalTime > 0f && maxTime > 0f && LegendaryGrenadeEffects.CurrentExplosion is { } payload)
             GrenadeBuffs.Flashed(payload, __instance.Player);
@@ -298,7 +296,6 @@ internal static class LegendaryGrenadeEmissionResetPatch
 internal static class LegendaryGrenadeDrawPatch
 {
     private static void Prefix(Player.BaseGrenadeHandsController __instance, ref float animationSpeed)
-
     {
         animationSpeed *= EarpieceRuntime.Is(BackpackRuntime.Actor(__instance), "EP07-2") ? 1.6f : 1f;
         if (ReusableGrenadeRuntime.IsReusable(__instance.Item))

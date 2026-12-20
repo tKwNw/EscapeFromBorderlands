@@ -444,6 +444,18 @@ internal static partial class LegendaryRuntime
         }
     }
 
+    internal static bool TakeNetworkBleed(Weapon weapon, int index, string target)
+    {
+        lock (Sync)
+        {
+            if (!States.TryGetValue(weapon.Id, out var state) || !state.Volleys.TryGetValue(index, out var volley) ||
+                volley.Generation != state.ReloadGeneration || volley.NetworkBleedTarget != target)
+                return false;
+            volley.NetworkBleedTarget = null;
+            return true;
+        }
+    }
+
     public static void ApplyFleshHitEffects(Weapon? weapon, int fireIndex, bool penetrated, string targetProfileId, string bodyPart, ref float heavyBleedingDelta)
     {
         if (weapon is null)
@@ -478,6 +490,8 @@ internal static partial class LegendaryRuntime
             if (application.ForceHeavyBleedOnFleshHit && conditionalTargetMatches && conditionalBodyPartMatches)
             {
                 heavyBleedingDelta = 1f;
+                if (FikaTransport.Ready)
+                    volley.NetworkBleedTarget = targetProfileId;
             }
 
             if (application.HeavyBleedEveryFleshHits > 0)
@@ -486,6 +500,8 @@ internal static partial class LegendaryRuntime
                 if (state.FleshHitsInMagazine % application.HeavyBleedEveryFleshHits == 0)
                 {
                     heavyBleedingDelta = 1f;
+                    if (FikaTransport.Ready)
+                        volley.NetworkBleedTarget = targetProfileId;
                 }
             }
         }
@@ -1860,6 +1876,7 @@ internal static partial class LegendaryRuntime
         public bool ArmorCounted;
         public bool CompoundHit;
         public bool FleshCounted;
+        public string? NetworkBleedTarget;
         public bool Finalized;
         public string TargetId = string.Empty;
         public string BodyPart = string.Empty;

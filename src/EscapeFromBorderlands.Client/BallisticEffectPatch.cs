@@ -63,6 +63,8 @@ internal static class BallisticEffectPatch
                     ProjectileEffectSpawner.Spawn(__instance, __result, application);
             }
             LegendaryRuntime.Associate(__result, application);
+            if (application.ExplosionDamageFactor > 0 && !application.BonusProjectile && FikaTransport.Ready)
+                FikaSync.Launch(__result, application.ExplosionRadius);
             Eyewear.ApplyProjectile(__instance, __result, fragmentIndex, application);
             if (roll is not null)
                 RarityResolver.LogRollOnce(weapon, roll);

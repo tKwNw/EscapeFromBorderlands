@@ -23,15 +23,13 @@ internal static class MeleeRuntime
     private static readonly HashSet<Player> DrawnPlayers = new();
     private static int DrawRevision;
     private static readonly RaidPlayerWorkset TickPlayers = new(static work =>
-
-{
-    EquipmentPresence.AddHeldMelee(work);
-    work.Add(States);
-    work.Add(DrawnPlayers);
-    AdvancedMeleeRuntime.AddPendingHoldWork(work);
-}, () => DrawRevision);
+    {
+        EquipmentPresence.AddHeldMelee(work);
+        work.Add(States);
+        work.Add(DrawnPlayers);
+        AdvancedMeleeRuntime.AddPendingHoldWork(work);
+    }, () => DrawRevision);
     internal static void Drawn(Player.BaseKnifeController controller)
-
     {
         if (Owner(controller) is { } player && DrawnPlayers.Add(player))
             DrawRevision++;
@@ -79,7 +77,6 @@ internal static class MeleeRuntime
         if (world is null)
             return;
         if (!EquipmentPresence.AnyHeldMelee && DrawnPlayers.Count == 0 && States.Count == 0 && !AdvancedMeleeRuntime.HasAnyPendingHoldWork)
-
         {
             AdvancedMeleeRuntime.MaintainExpired();
             return;
@@ -388,7 +385,6 @@ internal static class MeleeRuntime
     internal sealed class HeldState
     {
         public HeldState(Player player, Player.BaseKnifeController controller, RarityResolver.ShotRoll roll)
-
         {
             Player = player;
             Controller = controller;

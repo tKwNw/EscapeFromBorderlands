@@ -196,6 +196,7 @@ internal static class ChestRigCombat
 [HarmonyPatch(typeof(ArmorComponent), nameof(ArmorComponent.ApplyDamage))]
 internal static class ChestRigArmorStopPatch
 {
+    internal static void Replay(ArmorComponent armor, ref DamageInfoStruct hit) => Postfix(armor, ref hit);
     private static void Postfix(ArmorComponent __instance, ref DamageInfoStruct damageInfo)
     {
         if (damageInfo.DamageType != EDamageType.Bullet || damageInfo.BlockedBy != __instance.Item.Id && damageInfo.DeflectedBy != __instance.Item.Id)

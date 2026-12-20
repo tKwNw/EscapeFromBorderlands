@@ -534,7 +534,7 @@ internal static class BackpackRuntime
 
     internal static float Weight(Player p, float original) => ActorCapabilities.IsHuman(p) ? BagWeight(p, original) : original;
     internal static float CarryFactor(Player p) => Get(p)?.Roll.Backpack.OverweightThreshold ?? 1f;
-    internal static float Noise(Player p, string kind) => ActorCapabilities.IsHuman(p) ? BagNoise(p, kind) * ChestRigRuntime.Noise(p, kind) : 1f;
+    internal static float Noise(Player p, string kind) => ActorCapabilities.IsHuman(p) ? BagNoise(p, kind) * ChestRigRuntime.Noise(p, kind) * FikaSync.Movement(p, kind) : 1f;
     internal static float CarriedWeightFactor(Player p, Item item)
     {
         if (!ActorCapabilities.IsHuman(p))

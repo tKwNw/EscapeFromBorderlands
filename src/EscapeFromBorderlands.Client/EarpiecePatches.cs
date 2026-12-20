@@ -45,7 +45,6 @@ internal static class EarpieceRecoilPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
-
     {
         var owner = Headwear.Owner(__instance);
         __result = (1f + __result) * EarpieceRuntime.StatRecoil(__instance) * Headwear.Factor(owner, HatStat.Recoil) - 1f;
@@ -56,7 +55,6 @@ internal static class EarpieceAccuracyPatch
 {
     private static void Postfix(Weapon __instance, ref float __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref float __result)
-
     {
         var owner = Headwear.Owner(__instance);
         __result = (1f + __result) * EarpieceRuntime.StatAccuracy(__instance) * Headwear.Factor(owner, HatStat.Dispersion) - 1f;
@@ -74,7 +72,6 @@ internal static class EarpieceFireRatePatch
     private static IEnumerable<MethodBase> TargetMethods() => new[] { AccessTools.PropertyGetter(typeof(Weapon), "FireRate"), AccessTools.PropertyGetter(typeof(Weapon), "SingleFireRate") };
     private static void Postfix(Weapon __instance, ref int __result) => Apply(__instance, ref __result);
     internal static void Apply(Weapon __instance, ref int __result)
-
     {
         var owner = Headwear.Owner(__instance);
         __result = Math.Max(1, (int)Math.Round(__result * EarpieceRuntime.FireRate(owner) * Headwear.Factor(owner, HatStat.FireRate)));
@@ -214,7 +211,6 @@ internal static class EarpieceDamagePatch
 internal static class EarpieceContusionPatch
 {
     private static bool Prefix(ActiveHealthController __instance, ref float applyTime)
-
     {
         if (EarpieceFlashScope.Depth > 0)
             applyTime *= EarpieceRuntime.Contusion(__instance.Player);
@@ -225,7 +221,6 @@ internal static class EarpieceContusionPatch
 internal static class EarpieceTinnitusPatch
 {
     private static void Prefix(Player __instance, ref float time)
-
     {
         if (EarpieceRuntime.Is(__instance, "EP03-1"))
             time *= .25f;
@@ -237,7 +232,7 @@ internal static class EarpieceEmittedStepPatch
     private static void Prefix(object person, AISoundType type, ref float power)
     {
         if (type == AISoundType.step)
-            power *= EarpieceRuntime.EmittedStep(person as Player) * Headwear.Factor(person as Player, HatStat.Noise);
+            power *= EarpieceRuntime.EmittedStep(person as Player) * FikaSync.Step(person as Player) * Headwear.Factor(person as Player, HatStat.Noise);
         else if (type is AISoundType.gun or AISoundType.silencedGun)
             power *= Headwear.Factor(person as Player, HatStat.Gunshot);
     }
@@ -247,7 +242,6 @@ internal static class EarpieceBreachPatch
 {
     private static void Prefix(WorldInteractiveObject interactive, out bool __state) => __state = (interactive as Door)?.IsBroken == true;
     private static void Postfix(WorldInteractiveObject interactive, InteractionResult interactionResult, Player user, bool __state)
-
     {
         if (!__state && interactionResult.InteractionType == EInteractionType.Breach && interactive is Door { IsBroken: true })
         {

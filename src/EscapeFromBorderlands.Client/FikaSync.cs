@@ -11,19 +11,22 @@ namespace EscapeFromBorderlands.Client;
 
 internal enum FikaEventKind
 {
-    Shot, Receipt, Throw, Charge, Fireball, Reflect, Flash, Sync
+    Shot, Receipt, Throw, Charge, Fireball, Reflect, Flash, Sync, CrazyIvan, ArmorState, Impact, Smoke, Summon, Quiet, Launch, Prepared
 }
 internal sealed class FikaMessage
 {
     public FikaEventKind Kind;
     public string From = "", To = "", Item = "", Section = "", Id = "", Round = "";
     public int Index, Flags, Part;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public string? VestId;
+    [JsonProperty(NullValueHandling = NullValueHandling.Ignore)] public Dictionary<string, float>? Losses;
     public float Amount, Delay, X, Y, Z, A, B, C, D, U, V, W;
     [JsonIgnore] internal Vector3 Position => new(X, Y, Z);
     [JsonIgnore] internal float Expires;
-    internal bool Valid() => (uint)Kind <= (uint)FikaEventKind.Sync &&
+    internal bool Valid() => (uint)Kind <= (uint)FikaEventKind.Prepared &&
         From is { Length: > 0 and <= 64 } && To is { Length: <= 64 } && Item is { Length: <= 64 } &&
         Section is { Length: <= 64 } && Id is { Length: 24 } && HexId(Id) && Round is { Length: <= 128 } &&
+        (Losses == null || Kind == FikaEventKind.Shot && VestId?.Length == 24 && FikaCoopRules.ValidLoss(Losses)) &&
         Amount is >= 0 and <= 100000 && Delay is >= 0 and <= 86400 &&
         Position.sqrMagnitude < 1e10f && new Vector3(U, V, W).sqrMagnitude < 1e6f &&
         A * A + B * B + C * C + D * D < 2;
@@ -59,7 +62,7 @@ internal static partial class FikaSync
 
     private static readonly Dictionary<string, Pending> Waiting = new();
     private static readonly Queue<(string Id, float Until)> Deadlines = new();
-    private static readonly Dictionary<(string From, string To, string Item, int Part), Queue<FikaMessage>> Incoming = new();
+    private static readonly Dictionary<(string From, string To, string Item, int Part), LinkedList<FikaMessage>> Incoming = new();
     private static readonly Queue<FikaMessage> Headers = new();
     private static readonly HashSet<string> Seen = new();
     private static readonly Queue<string> Order = new();
@@ -95,9 +98,9 @@ internal static partial class FikaSync
         {
             var m = Headers.Dequeue();
             var key = (m.From, m.To, m.Item, m.Part);
-            if (!Incoming.TryGetValue(key, out var queue) || queue.Peek() != m)
+            if (!Incoming.TryGetValue(key, out var queue) || queue.First?.Value != m)
                 continue;
-            queue.Dequeue();
+            queue.RemoveFirst();
             if (queue.Count == 0)
                 Incoming.Remove(key);
         }
@@ -113,44 +116,59 @@ internal static partial class FikaSync
 
     // Called after the shooter's plate calculation, before Fika emits its
     // reliable ordered damage packet. Never send a second damage amount.
-    internal static void Outgoing(Player victim, DamageInfoStruct hit, EBodyPart part, string cartridge,
-        bool covered, bool stopped, string section, float durability, BodyArmor.Impact? armor)
+    internal const int ForceBleed = 64, Discipline = 128, Recorder = 256, WasBleeding = 4096;
+    internal static bool Outgoing(Player victim, DamageInfoStruct hit, EBodyPart part, string cartridge,
+        bool covered, bool stopped, string section, float durability, BodyArmor.Impact? armor, string? vestId = null, Dictionary<string, float>? losses = null)
     {
         if (!FikaTransport.Ready || !FikaCompatibility.Observed(victim) ||
             hit.Player?.iPlayer is not Player owner || FikaCompatibility.Observed(owner) ||
             hit.DamageType is not (EDamageType.Bullet or EDamageType.Melee) || hit.Weapon is not { } gun)
-            return;
+            return false;
         var rig = gun is Weapon weapon ? ChestRigRuntime.FindScope(weapon, hit.FireIndex) : null;
         var m = Message(FikaEventKind.Shot, owner);
         m.To = victim.ProfileId;
         m.Item = gun.Id;
         m.Part = (int)part;
         m.Index = rig?.ImpactKey?.Item2 ?? hit.FireIndex;
+        if (losses != null)
+        {
+            m.VestId = vestId;
+            m.Losses = losses;
+        }
         m.Round = cartridge;
         m.Section = section;
         m.Amount = durability;
         m.Flags = (stopped ? 32 : 0) | (covered ? 1 : 0) | (hit.BlockedBy.HasValue || hit.DeflectedBy.HasValue ? 2 : 0);
         if (hit.DamageType == EDamageType.Melee && MeleeRuntime.Held(owner) is { } held && held.Item.Id == gun.Id)
             m.Flags |= held.Advanced.Stab ? 8 : 16;
+        Capture(owner, victim, hit, m);
         m.X = hit.HitPoint.x;
         m.Y = hit.HitPoint.y;
         m.Z = hit.HitPoint.z;
+        if (losses != null && !m.Valid())
+            return false;
         var pending = new Pending { Target = victim, Hit = hit, Part = part, Rig = rig, Armor = armor, Expires = Time.time + 4 };
         if (rig != null)
             rig.NetworkPending++;
         Waiting[m.Id] = pending;
         Deadlines.Enqueue((m.Id, pending.Expires));
-        if (!FikaTransport.Send(m))
-            Release(m.Id, pending);
+        if (FikaTransport.Send(m))
+            return true;
+        Release(m.Id, pending);
+        return false;
     }
 
     internal static bool AcceptPeer(Player actor, FikaMessage m)
     {
-        if (m.Kind == FikaEventKind.Shot && (m.Item.Length == 0 || m.Flags < 0 || m.Flags > 63))
+        if (m.Kind == FikaEventKind.Shot && (m.Item.Length == 0 || m.Flags < 0 || m.Flags > 4095))
             return false;
+        if (m.Kind == FikaEventKind.Prepared)
+            return WaitingFor(actor, m);
         if (m.Kind == FikaEventKind.Fireball)
             return CanFireball(actor, m);
-        if (m.Kind == FikaEventKind.Charge || m.Kind == FikaEventKind.Throw)
+        if (m.Kind == FikaEventKind.CrazyIvan)
+            return CanIvan(actor, m);
+        if (m.Kind is FikaEventKind.Charge or FikaEventKind.Throw or FikaEventKind.ArmorState or FikaEventKind.Impact or FikaEventKind.Smoke or FikaEventKind.Summon or FikaEventKind.Quiet or FikaEventKind.Launch)
             return OwnsGrenade(actor, m);
         if (m.Kind == FikaEventKind.Reflect || m.Kind == FikaEventKind.Flash)
             return AllowedEffect(actor, m);
@@ -164,6 +182,11 @@ internal static partial class FikaSync
         Order.Enqueue(m.Id + ":" + (int)m.Kind);
         if (Order.Count > 8192)
             Seen.Remove(Order.Dequeue());
+        if (m.Kind == FikaEventKind.Prepared)
+        {
+            ReceivePrepared(m);
+            return;
+        }
         if (m.Kind == FikaEventKind.Charge && !FikaTransport.Host)
         {
             ImportCharge(m);
@@ -176,9 +199,14 @@ internal static partial class FikaSync
             return;
         }
         var from = Find(m.From);
+        if (from != null && !FikaTransport.Host && m.Kind == FikaEventKind.Smoke && m.Flags == 1)
+        {
+            ReceiveGrenade(m, from);
+            return;
+        }
         if (from == null || !FikaCompatibility.Observed(from))
             return;
-        if (m.Kind is FikaEventKind.Throw or FikaEventKind.Charge or FikaEventKind.Fireball or FikaEventKind.Sync)
+        if (m.Kind is FikaEventKind.Throw or FikaEventKind.Charge or FikaEventKind.Fireball or FikaEventKind.Sync or FikaEventKind.CrazyIvan or FikaEventKind.ArmorState or FikaEventKind.Impact or FikaEventKind.Smoke or FikaEventKind.Summon or FikaEventKind.Quiet or FikaEventKind.Launch)
         {
             if (FikaTransport.Host && m.Kind != FikaEventKind.Sync)
                 FikaTransport.Send(m);
@@ -200,7 +228,7 @@ internal static partial class FikaSync
             var key = (m.From, m.To, m.Item, m.Part);
             if (!Incoming.TryGetValue(key, out var queue))
                 Incoming[key] = queue = new();
-            queue.Enqueue(m);
+            queue.AddLast(m);
             Headers.Enqueue(m);
         }
         else if (m.Kind == FikaEventKind.Receipt)
@@ -216,15 +244,29 @@ internal static partial class FikaSync
         var key = (actor.ProfileId, victim.ProfileId, weapon, (int)part);
         if (Incoming.TryGetValue(key, out var queue))
         {
-            while (queue.Count != 0)
+            // A pellet or delayed sibling can land out of order. Keep every
+            // unmatched header for its own damage packet or normal expiry.
+            LinkedListNode<FikaMessage>? closest = null;
+            var best = .0001f;
+            for (var node = queue.First; node != null; node = node.Next)
             {
-                var m = queue.Dequeue();
+                if (node.Value.Expires <= Time.time)
+                    continue;
+                var distance = (node.Value.Position - hit.HitPoint).sqrMagnitude;
+                if (!(distance <= best) || closest != null && distance == best)
+                    continue;
+                closest = node;
+                best = distance;
+                if (distance == 0)
+                    break;
+            }
+            if (closest != null)
+            {
+                queue.Remove(closest);
                 if (queue.Count == 0)
                     Incoming.Remove(key);
-                if (m.Expires < Time.time || (m.Position - hit.HitPoint).sqrMagnitude > .0001f)
-                    continue;
-                hit.FireIndex = m.Index;
-                return m;
+                hit.FireIndex = closest.Value.Index;
+                return closest.Value;
             }
         }
         // Missing metadata must never turn every hit for the next two
@@ -244,7 +286,7 @@ internal static partial class FikaSync
             Id = m.Id,
             Part = m.Part,
             Amount = Mathf.Max(0, lost),
-            Flags = (m.Flags & 2) | (killed ? 4 : 0)
+            Flags = (m.Flags & (2 | WasBleeding)) | (killed ? 4 : 0)
         };
         FikaTransport.Send(receipt);
     }
@@ -262,7 +304,10 @@ internal static partial class FikaSync
             return;
         var killed = (m.Flags & 4) != 0;
         if (p.Hit.DamageType == EDamageType.Melee)
+        {
+            ConfirmBleeding(actor, p.Target, m);
             MeleeRuntime.OnDamage(p.Target, p.Part, p.Hit, m.Amount, true, killed);
+        }
         else
         {
             Headwear.Hit(p.Target, p.Hit, p.Part);

@@ -95,12 +95,15 @@ internal static partial class FikaSync
                 BodyArmor.NetworkSlow(target);
             return;
         }
-        if (m.Kind != FikaEventKind.Flash || Headwear.FlashImmune(target))
+        if (m.Kind != FikaEventKind.Flash || source.ProfileId == target.ProfileId || Headwear.FlashImmune(target))
             return;
+        // One local human recipient, never once per bot on a host.
+        if (target.IsYourPlayer)
+            LegendaryExplosionFx.FlashCue(m.Position);
         health.DoStun(5, m.Amount);
         health.DoBurnEyes(m.Position, m.Amount, m.Amount, 5);
         if (target.AIData?.BotOwner is { BotState: EBotState.Active } bot)
-            bot.FlashGrenade.AddBlindEffect(5 * m.Amount, m.Position);
+            bot.FlashGrenade.AddBlindEffect(GrenadeFlashWork.BotBlindSeconds(5f, m.Amount), m.Position);
     }
 
     // The active victim alone may apply secondary damage and status effects.

@@ -9,7 +9,7 @@ namespace EscapeFromBorderlands.Client;
 
 internal static class ProjectileImpactExplosion
 {
-    internal static void Trigger(EftBulletClass shot, float damageFactor, float radius)
+    internal static void Trigger(EftBulletClass shot, float damageFactor, float radius, int source = 0)
     {
         var world = Singleton<GameWorld>.Instance;
         if (world?.SharedBallisticsCalculator is null || shot.Ammo is not AmmoItemClass ammo)
@@ -20,24 +20,37 @@ internal static class ProjectileImpactExplosion
         // Start just outside the impacted surface so a wall or armor collider
         // does not occlude an explosion created inside its own hit surface.
         var position = shot.HitPoint + shot.HitNormal.normalized * .02f;
-        var payload = new LegendaryExplosivePayload(
-            ammo,
-            shot.Damage * damageFactor,
-            radius);
+        var profileId = shot.Player?.iPlayer.ProfileId ?? shot.PlayerProfileID;
+        var strength = shot.Damage * damageFactor;
+        if (FikaTransport.Ready && (shot.Player?.iPlayer as Player ?? FikaSync.ProjectileOwner(profileId)) is { } actor && shot.Weapon is Weapon gun)
+        {
+            if (FikaCompatibility.Observed(actor))
+                return;
+            FikaSync.Impact(shot, actor, gun, ammo, position, shot.HitNormal, shot.IsForwardHit, strength, radius, source);
+        }
+        Emit(ammo, shot.Weapon, profileId, position, shot.HitNormal, shot.IsForwardHit, strength, radius);
+    }
+
+    internal static void Emit(AmmoItemClass ammo, Item weapon, string profileId, Vector3 position, Vector3 normal,
+        bool forward, float strength, float radius)
+    {
+        var world = Singleton<GameWorld>.Instance;
+        if (world?.SharedBallisticsCalculator is null)
+            return;
+        var payload = new LegendaryExplosivePayload(ammo, strength, radius);
         try
         {
             if (Singleton<Effects>.Instantiated)
             {
                 try
                 {
-                    LegendaryExplosionFx.Impact(Singleton<Effects>.Instance, position, shot.HitNormal, payload.MaxExplosionDistance, shot.IsForwardHit ? 1 : 0);
+                    LegendaryExplosionFx.Impact(Singleton<Effects>.Instance, position, normal, payload.MaxExplosionDistance, forward ? 1 : 0);
                 }
                 catch (Exception visualError)
                 {
                     Plugin.LogSource.LogWarning("Impact explosion visual failed: " + visualError.Message);
                 }
             }
-            var profileId = shot.Player?.iPlayer.ProfileId ?? shot.PlayerProfileID;
             if (Singleton<BotEventHandler>.Instantiated)
             {
                 Grenade.Explosion(
@@ -46,7 +59,7 @@ internal static class ProjectileImpactExplosion
                     position,
                     profileId,
                     world.SharedBallisticsCalculator,
-                    shot.Weapon,
+                    weapon,
                     Vector3.zero);
             }
             else
@@ -56,8 +69,8 @@ internal static class ProjectileImpactExplosion
                     position,
                     profileId,
                     world.SharedBallisticsCalculator,
-                    shot.Weapon,
-                    () => Grenade.smethod_0(shot.Weapon, profileId, position, false),
+                    weapon,
+                    () => Grenade.smethod_0(weapon, profileId, position, false),
                     0f,
                     0f,
                     null,

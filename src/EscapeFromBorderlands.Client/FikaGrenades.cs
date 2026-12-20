@@ -39,6 +39,17 @@ internal static partial class FikaSync
     private static float nextRequest;
     private static void ResetGrenades()
     {
+        FikaVisitor.Reset();
+        Quiet.Clear();
+        ExpiredSummons.Clear();
+        Summons.Clear();
+        Requester = null;
+        RecentBags.Clear();
+        nextBagCheck = 0;
+        Trails.Clear();
+        ClearFlights();
+        Published.Clear();
+        ArmorStates.Clear();
         CurrentThrow = null;
         Throws.Clear();
         Tracked.Clear();
@@ -70,6 +81,8 @@ internal static partial class FikaSync
             { Key: "EW038", Ready: true } s when s.CombatThrows % 2 == 1 => 2,
             _ => 0
         };
+        if (Headwear.Get(actor) is { Key: "HW066-3", Ready: true, Charges: > 0 })
+            flags |= 4;
         if (flags == 0 && !ReusableGrenadeRuntime.IsReusable(item))
             return;
         var m = Message(FikaEventKind.Throw, actor);
@@ -81,12 +94,32 @@ internal static partial class FikaSync
 
     private static bool OwnsGrenade(Player actor, FikaMessage m)
     {
+        if (m.Kind == FikaEventKind.Launch)
+            return ImpactWeapon(actor, m) != null;
+        if (m.Kind == FikaEventKind.Impact)
+            return MatchImpact(actor, m) != null;
+        if (m.Kind == FikaEventKind.Smoke && m.Flags == 3)
+        {
+            CaptureBag(actor, m);
+            return false; // host-only proof, never relay or consume a smoke cooldown
+        }
+        if (m.Kind == FikaEventKind.Smoke)
+            return CanSmoke(actor, m) && Allow("smoke/" + m.From + "/" + m.Amount + "/" + m.Flags, m.Amount == 60 && m.Flags == 0 ? 299 : 1);
+        if (m.Kind == FikaEventKind.Summon)
+            return CanSummon(actor, m) && Allow("summon/" + m.From, 1);
+        if (m.Kind == FikaEventKind.Quiet)
+            return ValidQuiet(actor, m);
+        if (m.Kind == FikaEventKind.ArmorState)
+            return ValidArmor(actor, m);
         if (m.Kind == FikaEventKind.Throw)
         {
             if (actor.HandsController?.Item is not ThrowWeap item || item.Id != m.Item)
                 return false;
             var eye = Worn(actor, EquipmentSlot.Eyewear)?.RuntimeKey;
-            return m.Flags == 0 || m.Flags == 1 && eye == "EW012" || m.Flags == 2 && eye == "EW038";
+            if (m.Flags < 0 || m.Flags > 6 || (m.Flags & 4) != 0 && Worn(actor, EquipmentSlot.Headwear)?.RuntimeKey != "HW066-3")
+                return false;
+            var flags = m.Flags & 3;
+            return flags == 0 || flags == 1 && eye == "EW012" || flags == 2 && eye == "EW038";
         }
         if (actor.InventoryController?.Inventory?.Equipment is not { } equipment)
             return false;
@@ -135,6 +168,12 @@ internal static partial class FikaSync
     }
     private static void TickGrenades()
     {
+        PollSummons();
+        ExpireFlights();
+        PublishArmor();
+        FlushTrails();
+        SendQuiet();
+        RememberBags();
         if (!prepared && Singleton<GameWorld>.Instance is { GrenadeFactory: not null } world)
         {
             BackpackGrenadeAction.Preload(world);
@@ -150,6 +189,28 @@ internal static partial class FikaSync
     {
         switch (m.Kind)
         {
+            case FikaEventKind.Launch:
+                RememberLaunch(from, m);
+                break;
+            case FikaEventKind.Impact:
+                ReplayImpact(from, m);
+                break;
+            case FikaEventKind.Smoke:
+                ReceiveSmoke(from, m);
+                break;
+            case FikaEventKind.Summon:
+                ReceiveSummon(from, m);
+                break;
+            case FikaEventKind.Quiet:
+                ReceiveQuiet(from, m);
+                break;
+            case FikaEventKind.ArmorState:
+                if (ValidArmor(from, m))
+                {
+                    m.Expires = Time.time + 3;
+                    ArmorStates[m.Item] = m;
+                }
+                break;
             case FikaEventKind.Throw:
                 m.Expires = Time.time + 5;
                 Throws[m.From] = m;
@@ -162,6 +223,9 @@ internal static partial class FikaSync
                     return;
                 foreach (var pair in Tracked)
                     SendCharge(from, pair.Key, pair.Value.Capacity, pair.Value.Interval, m.From);
+                break;
+            case FikaEventKind.CrazyIvan:
+                Headwear.ReceiveIvan(m, from);
                 break;
             case FikaEventKind.Fireball:
                 SpawnFireball(m);
@@ -216,6 +280,10 @@ internal static partial class FikaSync
         m.Delay = prewarm;
         FikaTransport.Send(m);
     }
+    private static bool CanIvan(Player actor, FikaMessage m) =>
+        m.Flags is > 0 and <= 63 && Worn(actor, EquipmentSlot.Headwear)?.RuntimeKey == "HW054-3" &&
+        (actor.Position - m.Position).sqrMagnitude < 25 && Allow("ivan/" + actor.ProfileId, 599);
+
     private static bool CanFireball(Player actor, FikaMessage m) =>
         Worn(actor, EquipmentSlot.Backpack)?.RuntimeKey == "BP07-1" && m.Delay <= 30 &&
         (actor.Position - m.Position).sqrMagnitude < 25 && m.A * m.A + m.B * m.B + m.C * m.C + m.D * m.D > .95f &&

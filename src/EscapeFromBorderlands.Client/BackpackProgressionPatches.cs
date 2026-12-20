@@ -25,15 +25,52 @@ internal static class BackpackMovementExperiencePatch
 [HarmonyPatch(typeof(BreachDoorStateClass), nameof(BreachDoorStateClass.ExecuteDoorInteraction))]
 internal static class BackpackBreachRewardPatch
 {
-    private static void Prefix(WorldInteractiveObject interactive, out bool __state) => __state = (interactive as Door)?.IsBroken == true;
-    private static void Postfix(WorldInteractiveObject interactive, InteractionResult interactionResult, Player user, bool __state)
+    [ThreadStatic] private static (Door? Door, Player? User) Pending;
+
+    private static void Prefix(WorldInteractiveObject interactive, InteractionResult interactionResult, Player user,
+        out (Door? Door, Player? User) __state)
     {
-        if (__state || interactionResult.InteractionType != EInteractionType.Breach || interactive is not Door { IsBroken: true })
+        __state = Pending;
+        Pending = interactionResult.InteractionType == EInteractionType.Breach && interactive is Door { IsBroken: false } door
+            ? (door, user) : default;
+    }
+
+    private static void Finalizer((Door? Door, Player? User) __state) => Pending = __state;
+
+    internal static void BeforeSwing(WorldInteractiveObject interactive)
+    {
+        if (Pending.Door is not { } door || door != interactive || Pending.User is not { } user)
             return;
-        Eyewear.Breach(user);
+        Pending.User = null; // Only once per kick, even on reentrant callbacks.
+        try
+        {
+            Eyewear.Breach(user, door);
+        }
+        catch (Exception e)
+        {
+            Plugin.LogSource.LogWarning("Breach flash failed: " + e.Message);
+        }
+    }
+
+    private static void Postfix(WorldInteractiveObject interactive, Player user)
+    {
+        if (Pending.Door != interactive || interactive is not Door { IsBroken: true })
+            return;
         var s = BackpackRuntime.Get(user);
         if (s?.Key == "BP35-3")
             s.Record.Arm("meleeReach", 20f);
+    }
+}
+
+// KickOpen creates this iterator after its rejection checks and starts it immediately.
+// Its factory returns before the first frame of door movement.
+[HarmonyPatch(typeof(WorldInteractiveObject), nameof(WorldInteractiveObject.SmoothDoorOpenCoroutine))]
+internal static class EyewearBreachSwingPatch
+{
+    private static void Postfix(WorldInteractiveObject __instance, EDoorState __0, bool __1)
+    {
+        if (__1 && __0 == EDoorState.Open)
+            BackpackBreachRewardPatch.BeforeSwing(__instance);
     }
 }
 [HarmonyPatch]
@@ -41,7 +78,6 @@ internal static class BackpackSearchCompletionPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(typeof(PlayerSearchControllerClass).BaseType, "method_2");
     private static void Postfix(object __instance, SearchableItemItemClass item)
-
     {
         var p = BackpackRuntime.Actor(Native.Get(__instance, "PlayerInventoryController_0"));
         if (p is not null)

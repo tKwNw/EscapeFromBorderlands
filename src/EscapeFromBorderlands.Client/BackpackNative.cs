@@ -336,6 +336,8 @@ internal static class BackpackNative
             return;
         if (!InBag(item, s.Bag))
             return;
+        if (s.Key == "BP20-3" && FikaTransport.Ready)
+            FikaSync.BeginBagDrop(p, item);
         Drops.Add(new Drop { Player = p, Item = item, State = s, Position = p.Position, Expires = Time.time + 10f });
     }
 
@@ -353,7 +355,7 @@ internal static class BackpackNative
 
             if (s.Key == "BP20-3" && s.Record.Ready(s.Key))
             {
-                AdvancedLegendaryActions.DeploySmokeAt(p, d.Position + Vector3.up * .15f, 60f, s.Roll.Definition.ShortName, s.Key);
+                AdvancedLegendaryActions.DeploySmokeAt(p, d.Position + Vector3.up * .15f, 60f, s.Roll.Definition.ShortName, s.Key, dropped: d.Item);
                 s.Record.Cooldown(s.Key, 300f);
             }
 
