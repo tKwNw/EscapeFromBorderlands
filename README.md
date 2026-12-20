@@ -11,7 +11,7 @@ Choose the download that matches your installed SPT version.
 | SPT version | EFB version | Full install | Upgrade | Release notes |
 | --- | --- | --- | --- | --- |
 | 4.0.13 | 0.60.2 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.2-spt-4.0.13/EscapeFromBorderlands_0.60.2_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.2-spt-4.0.13/EscapeFromBorderlands_0.60.2_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.2-spt-4.0.13) |
-| 4.1.6 | 0.61.2 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.2-spt-4.1.6/EscapeFromBorderlands_0.61.2_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.2-spt-4.1.6/EscapeFromBorderlands_0.61.2_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.2-spt-4.1.6) |
+| 4.1.6 | 0.61.3 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.3-spt-4.1.6/EscapeFromBorderlands_0.61.3_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.3-spt-4.1.6/EscapeFromBorderlands_0.61.3_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.3-spt-4.1.6) |
 
 Source branches: [SPT 4.0.13](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.0.13) · [SPT 4.1.6](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.1.6). Each includes its build instructions.
 
@@ -20,6 +20,12 @@ For a fresh installation, close the game, launcher and server, then extract the 
 **Already using EFB?** Follow the [upgrade guide](UPGRADING.md) to update while keeping your settings. The same guide applies to every EFB release.
 
 ## Latest changes
+
+**SPT 4.1.6 · EFB 0.61.3**
+
+more potential fika fixes, mainly for grenades
+
+### Previous update
 
 - Legendary flashes are easier to see and blind exposed bots for longer. Breach of Etiquette flashes the far side of the door as it opens. Gear flashes spare the wearer. Big Bang can still blind its owner.
 - In Fika, reusable Legendary grenades now recover from a stuck throw animation. Extra projectiles, delayed explosions, repeated flashes and smoke trails sync across players.
