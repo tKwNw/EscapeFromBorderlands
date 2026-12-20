@@ -10,8 +10,8 @@ Choose the download that matches your installed SPT version.
 
 | SPT version | EFB version | Full install | Upgrade | Release notes |
 | --- | --- | --- | --- | --- |
-| 4.0.13 | 0.60.1 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.1-spt-4.0.13/EscapeFromBorderlands_0.60.1_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.1-spt-4.0.13/EscapeFromBorderlands_0.60.1_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.1-spt-4.0.13) |
-| 4.1.6 | 0.61.1 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.1-spt-4.1.6/EscapeFromBorderlands_0.61.1_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.1-spt-4.1.6/EscapeFromBorderlands_0.61.1_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.1-spt-4.1.6) |
+| 4.0.13 | 0.60.2 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.2-spt-4.0.13/EscapeFromBorderlands_0.60.2_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.2-spt-4.0.13/EscapeFromBorderlands_0.60.2_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.2-spt-4.0.13) |
+| 4.1.6 | 0.61.2 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.2-spt-4.1.6/EscapeFromBorderlands_0.61.2_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.2-spt-4.1.6/EscapeFromBorderlands_0.61.2_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.2-spt-4.1.6) |
 
 Source branches: [SPT 4.0.13](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.0.13) · [SPT 4.1.6](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.1.6). Each includes its build instructions.
 
@@ -21,13 +21,13 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-Choose the ZIP for your SPT version. Fika is optional and activates automatically when installed.
+- Legendary flashes are easier to see and blind exposed bots for longer. Breach of Etiquette flashes the far side of the door as it opens. Gear flashes spare the wearer. Big Bang can still blind its owner.
+- In Fika, reusable Legendary grenades now recover from a stuck throw animation. Extra projectiles, delayed explosions, repeated flashes and smoke trails sync across players.
+- Legendary armor now uses the wearer's actual shield absorption. Temporary weapons wait for connected players to load them before the draw begins.
+- Other Fika fixes cover hit and kill bonuses, melee effects, movement sounds and Visitor's Pass extraction timers.
 
-- Joining players and hosts now share hit and armor information for Legendary effects. Hit and kill bonuses wait for damage confirmation.
-- Reusable grenades share projectile IDs, charges and recharge timers. Fireball, Hot Work Permit and Double Take now send their extra throws or triggers to peers.
-- The update also covers reflected damage, flashes, melee effects, shield wear, Elephant Gun reloads and backpack rewards.
+**Fika setup** — Update the host, all players and any headless instance together. Install the server mod on the SPT server. Fika remains optional. These changes passed offline checks. Live co-op and headless raids still need verification.
 
-**Fika setup** — Use the same EFB version on the host, all joining clients and any headless instance. Install the server mod on the SPT server. 
 ## Legendary equipment
 
 Legendary items have a fixed signature ability and 4 compatible random bonuses. Inspect an item to see its effects and rolls. Vanilla items remain available, and Legendary firearms use their normal compatible attachments.

@@ -1,6 +1,6 @@
 # Legendary melee weapons — Escape From Borderlands
 
-**SPT 4.0.13 / 4.1.6 · EFB 0.60.1 / 0.61.1**
+**SPT 4.0.13 / 4.1.6 · EFB 0.60.2 / 0.61.2**
 
 **48 Legendary melee designs.** Each has a fixed signature ability and 4 random bonuses. Check the effect for conditions such as holding the melee weapon.
 
