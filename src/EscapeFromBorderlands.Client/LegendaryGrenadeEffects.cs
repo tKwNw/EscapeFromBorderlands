@@ -23,6 +23,7 @@ internal static class LegendaryGrenadeEffects
         internal float EyewearOutgoing = 1;
         internal RarityResolver.ShotRoll Roll = null!;
         internal string Owner = "", DirectTarget = "";
+        internal Item? NetworkItem;
         internal string? NetworkId;
         internal int SmokeIndex;
         internal string? ChildId(int index) => NetworkId == null ? null : FikaProjectileId.Child(NetworkId, index);
@@ -200,7 +201,6 @@ internal static class LegendaryGrenadeEffects
         if (GrenadeEffectRules.ImpactFlash(roll.Definition.RuntimeKey))
             template.MinTimeToContactExplode = .3f;
         if (GrenadeEffectRules.FlashPulseCount(roll.Definition.RuntimeKey) > 1)
-
         {
             template.Strength = 0f;
             template.FragmentsCount = 0;
@@ -220,6 +220,8 @@ internal static class LegendaryGrenadeEffects
             return;
         p.Grenade = grenade;
         p.Owner = owner;
+        if (FikaTransport.Ready && p.Key == "GR07")
+            p.NetworkItem = item;
         if (p.WaitForLanding && !p.LandingTimersPrepared)
         {
             p.LandingTimersPrepared = true;
@@ -286,7 +288,6 @@ internal static class LegendaryGrenadeEffects
     internal static IExplosiveItem Explosion(IExplosiveItem source, Item item) => Try(item, out var p) && !p.SmokeChild
         ? new LegendaryGrenadeExplosive(source, p) : source;
     internal static void Fragment(Shot shot, Item weapon)
-
     {
         if (Try(weapon, out var p))
             shot.Damage *= p.Roll.GrenadeFragmentDamageMultiplier;
@@ -381,7 +382,6 @@ internal static class LegendaryGrenadeEffects
             while (Assets?.IsCompleted == false && Time.time < deadline && generation == Generation)
                 yield return null;
             if (Assets?.IsFaulted == true || Assets?.IsCanceled == true || Assets?.IsCompleted == false)
-
             {
                 Plugin.LogSource.LogError("M.I.R.V. F-1 assets unavailable; child grenades could not spawn.");
                 yield break;
@@ -588,7 +588,35 @@ internal static class LegendaryGrenadeEffects
                 return true;
         return false;
     }
+    internal static Item? FragmentWeapon(string id, string owner) =>
+        Payloads.TryGetValue(id, out var p) && p.Owner == owner && p.Key == "GR07" && p.Expires > Time.time ? p.NetworkItem : null;
+
+    internal static bool ReceiveTrail(FikaMessage m, bool expired)
+    {
+        if (!Payloads.TryGetValue(m.Item, out var p) || p.Owner != m.From || p.Key != "GR65" || p.NetworkId != m.Item)
+            return false;
+        if (FikaCoopRules.WaitForEarlierDrop(p.SmokeIndex, m.Index, expired))
+            return false;
+        if (m.Index >= p.SmokeIndex)
+        {
+            p.SmokeIndex = m.Index;
+            SpawnDrop(p, m.Position);
+        }
+        return true;
+    }
+
     private static void DropSmoke(Payload parent, Vector3 position)
+    {
+        if (FikaTransport.Ready && parent.NetworkId is { } id)
+        {
+            if (!FikaTransport.Host)
+                return;
+            FikaSync.Trail(parent.Owner, id, position, parent.SmokeIndex);
+        }
+        SpawnDrop(parent, position);
+    }
+
+    private static void SpawnDrop(Payload parent, Vector3 position)
     {
         if (Singleton<GameWorld>.Instance is not { } world || world.GrenadeFactory is not { } factory)
             return;
@@ -660,7 +688,6 @@ internal static class LegendaryGrenadeEffects
         RarityResolver.ShotRoll? roll = null;
         var projectileId = "";
         if (grenade != null && Try(grenade.WeaponSource, out var p))
-
         {
             projectileId = grenade.WeaponSource.Id;
             if (!p.SmokeChild)
@@ -710,7 +737,6 @@ internal static class LegendaryGrenadeEffects
             return;
         Emissions.Remove(emission);
         if (s.ProjectileId.Length > 0 && Payloads.TryGetValue(s.ProjectileId, out var p) && p.Emission == emission)
-
         {
             p.Emission = null;
             p.SmokeEnded = true;

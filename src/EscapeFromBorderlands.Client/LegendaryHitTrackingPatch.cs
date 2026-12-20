@@ -145,6 +145,8 @@ internal static class LegendaryProjectilePoolCleanupPatch
 {
     private static void Prefix(Shot shot)
     {
+        if (FikaTransport.Ready)
+            FikaSync.EndFlight(shot);
         ChestRigRuntime.BulletFinished(shot);
         if (!LegendaryRuntime.TryGetApplication(shot, out _))
             return;

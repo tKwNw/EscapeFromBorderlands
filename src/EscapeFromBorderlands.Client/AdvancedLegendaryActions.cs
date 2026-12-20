@@ -143,28 +143,30 @@ internal static class AdvancedLegendaryActions
 
         if (AssetWorld != world)
             PreloadSmoke(world);
-        world.StartCoroutine(DeploySmokeWhenReady(world, player.Position + Vector3.up * 0.15f, player.ProfileId, durationSeconds, statusName, statusKey));
+        DeploySmokeAt(player, player.Position + Vector3.up * 0.15f, durationSeconds, statusName, statusKey);
     }
 
-    public static void DeploySmokeAt(Player player, Vector3 position, float durationSeconds, string statusName = "", string statusKey = "", bool instant = false)
-
+    public static void DeploySmokeAt(Player player, Vector3 position, float durationSeconds, string statusName = "", string statusKey = "", bool instant = false, Item? dropped = null)
     {
-        DeploySmokeAt(player.ProfileId, position, durationSeconds, statusName, statusKey, instant);
+        if (FikaTransport.Ready && FikaCompatibility.Observed(player))
+            return;
+        DeploySmokeAt(player.ProfileId, position, durationSeconds, statusName, statusKey, instant,
+            networkId: FikaSync.SmokeId(player, position, durationSeconds, instant, dropped));
     }
 
     public static void DeploySmokeAt(string ownerProfileId, Vector3 position, float durationSeconds, string statusName = "", string statusKey = "", bool instant = false,
-        LegendaryGrenadeEffects.Payload? trace = null)
+        LegendaryGrenadeEffects.Payload? trace = null, string? networkId = null)
     {
         var world = Singleton<GameWorld>.Instance;
         if (world?.GrenadeFactory is null)
             return;
         if (AssetWorld != world)
             PreloadSmoke(world);
-        world.StartCoroutine(DeploySmokeWhenReady(world, position, ownerProfileId, durationSeconds, statusName, statusKey, instant, trace));
+        world.StartCoroutine(DeploySmokeWhenReady(world, position, ownerProfileId, durationSeconds, statusName, statusKey, instant, trace, networkId));
     }
 
     private static IEnumerator DeploySmokeWhenReady(GameWorld world, Vector3 position, string profileId, float durationSeconds, string statusName, string statusKey, bool instant = false,
-        LegendaryGrenadeEffects.Payload? trace = null)
+        LegendaryGrenadeEffects.Payload? trace = null, string? networkId = null)
     {
         var load = AssetLoad;
         var deadline = Time.time + 30f;
@@ -182,17 +184,17 @@ internal static class AdvancedLegendaryActions
             yield break;
         }
         using var timing = trace is not null ? GrenadeSpikeTrace.Measure(trace, "instant smoke") : default;
-        CreateSmoke(world, position, profileId, durationSeconds, statusName, statusKey, instant);
+        CreateSmoke(world, position, profileId, durationSeconds, statusName, statusKey, instant, trace?.ChildId(4) ?? networkId);
     }
 
-    private static void CreateSmoke(GameWorld world, Vector3 position, string profileId, float durationSeconds, string statusName, string statusKey, bool instant = false)
+    private static void CreateSmoke(GameWorld world, Vector3 position, string profileId, float durationSeconds, string statusName, string statusKey, bool instant, string? childId)
     {
         ShortSmoke? smoke = null;
         GameObject? pooledItem = null;
         SmokeGrenadeSettings? settings = null;
         try
         {
-            var id = $"efb-smoke-{Guid.NewGuid():N}";
+            var id = childId ?? $"efb-smoke-{Guid.NewGuid():N}";
             var item = (ThrowWeap)Singleton<ItemFactory>.Instance.CreateItem(id, SmokeGrenadeTemplateId, null);
             pooledItem = Singleton<ObjectsFactory>.Instance.CreateItem(item, true);
             settings = (SmokeGrenadeSettings)UnityEngine.Object.Instantiate(pooledItem.GetComponent<GrenadePrefab>().GrenadeItself);

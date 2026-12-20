@@ -63866,7 +63866,7 @@
       "shortName": "Traffic Cone",
       "description": "",
       "effectKind": "eyewear",
-      "effectText": "After throwing a real flashbang, your first firearm hit on an enemy within 10 seconds triggers a brief flash at the impact point. 4-meter radius, 60-second cooldown after the hit. Cover and facing affect it; it can blind you too. Generated grenades do not arm it.",
+      "effectText": "After throwing a real flashbang, your first firearm hit on an enemy within 10 seconds triggers a brief flash at the impact point. 4-meter radius, 60-second cooldown after the hit. Cover and facing affect it. The flash never affects its wearer. Generated grenades do not arm it.",
       "runtimeKey": "EW023"
     },
     {
@@ -64064,7 +64064,7 @@
       "shortName": "Breach of Etiquette",
       "description": "",
       "effectKind": "eyewear",
-      "effectText": "Successfully kick open a door to trigger a brief flash into the room ahead of you. 8-meter range, 90-degree cone, 45-second cooldown. Cover and facing limit blindness. The flash never affects its wearer. Failed breaches do not trigger it.",
+      "effectText": "A successful kick triggers a flash just beyond the door as it starts to swing open. 8-meter range, 90-degree cone, 45-second cooldown. Cover and facing limit blindness. The flash never affects its wearer. Failed breaches do not trigger it.",
       "runtimeKey": "EW037"
     },
     {

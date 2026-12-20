@@ -40,8 +40,14 @@ internal static class BodyArmorDirectPatch
     private static void Prefix(Player __instance, ref DamageInfo damageInfo, out BodyArmor.Impact? __state)
     {
         var header = FikaCompatibility.Header(__instance);
+        var incoming = damageInfo.Damage;
+        var shield = header?.Losses != null && BodyArmor.Get(__instance) is { } wearer &&
+            (wearer.ShieldUntil <= 0 || UnityEngine.Time.time < wearer.ShieldUntil) ? wearer.Shield : 0;
         var round = header == null ? "" : header.From + "/" + header.Item + "/" + header.Round;
         __state = BodyArmor.CurrentImpact?.Victim == __instance ? null : BodyArmor.BeginImpact(__instance, ref damageInfo, round, true);
+        if (header?.Losses != null && damageInfo.DamageType == EDamageType.Bullet &&
+            (damageInfo.Weapon == null || header.Item == damageInfo.Weapon.Id))
+            FikaSync.SettleWear(__instance, header, incoming, shield);
         if (__state != null && header != null && (header.Flags & 1) != 0)
         {
             __state.Covered = true;
@@ -112,7 +118,6 @@ internal static class BodyArmorHealthPatch
         if (state is null && impact is null)
             return;
         if (state is { SignatureEnabled: false } && impact?.Attacker is null)
-
         {
             BodyArmor.BeforeHealth(state, ref damage, in damageInfo, bodyPart, impact);
             return;
@@ -125,7 +130,6 @@ internal static class BodyArmorHealthPatch
         __state.Chest = BodyArmor.TorsoHealth(__instance.Player);
         BodyArmor.BeforeHealth(state, ref damage, in damageInfo, bodyPart, impact);
         if (state?.Effect == ArmorEffect.ExoSkeleton && BodyArmor.Health(state) > .8f || damage <= 0)
-
         {
             damageInfo.BleedBlock = true;
             damageInfo.LightBleedingDelta = damageInfo.HeavyBleedingDelta = -1;
@@ -188,7 +192,6 @@ internal static class BodyArmorHealthChangePatch
             return;
         }
         if (BodyArmor.Periodic(damageInfo.DamageType) && s.Effect == ArmorEffect.ChangeOfHeart && s.Human)
-
         {
             var hp = __instance.GetBodyPartHealth(bodyPart, false);
             value = hp.Current > 0 && !__instance.IsBodyPartDestroyed(bodyPart) ? Math.Min(-value, hp.Maximum - hp.Current) : 0;
@@ -236,7 +239,11 @@ internal static class BodyArmorWearPatch
     private static void Prefix(ArmorComponent __instance, ref float armorDamage)
     {
         if (BodyArmor.ForArmor(__instance) is not { } s)
+        {
+            if (FikaTransport.Ready)
+                armorDamage *= FikaCompatibility.Wear(__instance);
             return;
+        }
         if (BodyArmor.CurrentImpact is { Shielded: true } impact && impact.Victim == s.Player)
             armorDamage = 0;
         else
@@ -274,7 +281,6 @@ internal static class BodyArmorEquipmentPatch
         if (__instance.IsInventoryOpened && __0 is Ammo { IsUsed: false } && ReferenceEquals(slot.ContainedItem, __0) &&
             slot.ParentItem is Weapon weapon && Array.IndexOf(weapon.Chambers, slot) >= 0 &&
             BodyArmor.Get(__instance) is { Human: true, Effect: ArmorEffect.OldHabits, WindowOpen: true, Ready: true } manual)
-
         {
             manual.Window = 0;
             manual.Buff(10, 30);
@@ -320,7 +326,6 @@ internal static class BodyArmorSprintPatch
 {
     [HarmonyPriority(Priority.Last)]
     private static void Postfix(MovementContext __instance, ref bool __result)
-
     {
         if (__result && BodyArmor.CannotSprint(BackpackRuntime.Actor(__instance)))
             __result = false;

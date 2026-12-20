@@ -127,7 +127,6 @@ internal static partial class Eyewear
                 continue;
             var hp = health.GetBodyPartHealth(part, false);
             if (hp.Current > 0 && hp.Maximum > 0 && hp.Current / hp.Maximum < fraction)
-
             {
                 selected = part;
                 fraction = hp.Current / hp.Maximum;
@@ -139,12 +138,28 @@ internal static partial class Eyewear
             health.ChangeHealth(chosen, Math.Min(amount, hp.Maximum - hp.Current), DamageHelper.MedKitUse);
         }
     }
-    internal static void Breach(Player p)
+    internal static void Breach(Player p, EFT.Interactive.Door door)
     {
         if (!ActorCapabilities.IsHuman(p) || Get(p) is not { Key: "EW037", Ready: true } s)
             return;
+        // The leaf is still closed. Use the hinge and latch, independent of camera pitch.
+        var frame = door.transform;
+        var latch = door.LockHandle != null ? door.LockHandle.transform.position : frame.TransformPoint(door.viewTarget1);
+        var center = (frame.position + latch) * .5f;
+        center.y = p.Position.y + 1.5f;
+        // Match the door's interaction plane even when the handle protrudes.
+        var tangent = EFT.Interactive.WorldInteractiveObject.GetRotationAxis(door.DoorForward, frame);
+        var axis = EFT.Interactive.WorldInteractiveObject.GetRotationAxis(door.DoorAxis, frame);
+        var intoRoom = Vector3.ProjectOnPlane(Vector3.Cross(tangent, axis), Vector3.up).normalized;
+        var side = Vector3.Dot(intoRoom, center - p.Position);
+        if (Mathf.Abs(side) < .01f)
+            intoRoom = Vector3.ProjectOnPlane(center - p.Position, Vector3.up).normalized;
+        else if (side < 0f)
+            intoRoom = -intoRoom;
+        if (intoRoom.sqrMagnitude < .5f)
+            return;
         s.Cool(45);
-        FlashAt(s, p.Position + Vector3.up * 1.5f, 8, true, p.LookDirection, .7071068f);
+        FlashAt(s, center + intoRoom * .35f, 8, intoRoom, .7071068f);
     }
     internal static void SearchStarted(State s, InventoryEquipment corpse)
     {

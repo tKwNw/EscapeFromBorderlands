@@ -32,7 +32,7 @@ internal static partial class Eyewear
                 return;
             if (RarityResolver.TryGetDefinition(item, out var remote) && EyewearCombatRules.ConflictingGrenade(remote.RuntimeKey))
                 return;
-            var flags = FikaSync.ThrowFlags(item.Id);
+            var flags = FikaSync.ThrowFlags(item.Id) & 3;
             if (flags == 1)
                 Fan(player, grenade, item, throwForce, prewarm);
             if (flags == 2)
@@ -70,7 +70,6 @@ internal static partial class Eyewear
         {
             state.CombatThrows++;
             if (state.CombatThrows % 2 == 0 && state.Ready)
-
             {
                 GrenadeEffects[grenade.WeaponSource.Id] = new GrenadeEffect { Repeat = true };
                 state.Cool(90);

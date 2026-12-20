@@ -102,6 +102,8 @@ internal static class LegendaryExplosionFx
         try
         {
             Queue(effects, name, position, normal, volume);
+            if (Current.Label == "GR35" && name != "Flashbang")
+                FlashCue(position);
         }
         catch (Exception e)
         {
@@ -112,6 +114,27 @@ internal static class LegendaryExplosionFx
             Current = old;
         }
     }
+    // Zarya and M7290 use this native effect. No grenade, damage or AI event.
+    internal static void FlashCue(Vector3 position)
+    {
+        var old = Current;
+        Current = default;
+        try
+        {
+            var effects = Comfort.Common.Singleton<Effects>.Instance;
+            if (effects != null)
+                Queue(effects, "Flashbang", position, Vector3.up, .65f);
+        }
+        catch (Exception e)
+        {
+            Plugin.LogSource.LogWarning("Flash cue unavailable: " + e.Message);
+        }
+        finally
+        {
+            Current = old;
+        }
+    }
+
     private static void Queue(Effects effects, string name, Vector3 position, Vector3 normal, float volume)
     {
         // Always enter the public native method: renderer replacement mods
@@ -207,7 +230,6 @@ internal static class LegendaryExplosionFx
             emitter.Emit(position, velocity * scale);
     }
     internal static void EmitBasic(BasicParticleSystemMediator mediator, Vector3 position, Quaternion rotation)
-
     {
         if (Mediator(mediator, position, rotation))
             mediator.Emit(position, rotation);
@@ -287,7 +309,6 @@ internal static class LegendaryExplosionFx
                         continue;
                     }
                     if (v.Active && (now >= v.Until || Native.Call(v.Particle, "IsAlive", true) is false))
-
                     {
                         Native.Call(v.Particle, "Stop", true);
                         Native.Call(v.Particle, "Clear", true);
@@ -316,13 +337,11 @@ internal static class LegendaryExplosionFx
         }
     }
     private static void Trace(string key, string message)
-
     {
         if (Reports.Add(key))
             Plugin.LogSource.LogInfo(message);
     }
     private static void Report(Exception e)
-
     {
         if (!Reported)
         {

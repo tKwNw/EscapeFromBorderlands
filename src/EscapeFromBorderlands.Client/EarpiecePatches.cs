@@ -200,7 +200,6 @@ internal static class EarpieceDamagePatch
 internal static class EarpieceContusionPatch
 {
     private static bool Prefix(ActiveHealthController __instance, ref float applyTime)
-
     {
         if (EarpieceFlashScope.Depth > 0)
             applyTime *= EarpieceRuntime.Contusion(__instance.Player);
@@ -211,7 +210,6 @@ internal static class EarpieceContusionPatch
 internal static class EarpieceTinnitusPatch
 {
     private static void Prefix(Player __instance, ref float time)
-
     {
         if (EarpieceRuntime.Is(__instance, "EP03-1"))
             time *= .25f;
@@ -221,10 +219,9 @@ internal static class EarpieceTinnitusPatch
 internal static class EarpieceEmittedStepPatch
 {
     private static void Prefix(object person, AISoundType type, ref float power)
-
     {
         if (type == AISoundType.step)
-            power *= EarpieceRuntime.EmittedStep(person as Player) * Headwear.Factor(person as Player, HatStat.Noise);
+            power *= EarpieceRuntime.EmittedStep(person as Player) * FikaSync.Step(person as Player) * Headwear.Factor(person as Player, HatStat.Noise);
         else if (type is AISoundType.gun or AISoundType.silencedGun)
             power *= Headwear.Factor(person as Player, HatStat.Gunshot);
     }
@@ -234,7 +231,6 @@ internal static class EarpieceBreachPatch
 {
     private static void Prefix(WorldInteractiveObject interactive, out bool __state) => __state = (interactive as Door)?.IsBroken == true;
     private static void Postfix(WorldInteractiveObject interactive, InteractionResult interactionResult, Player user, bool __state)
-
     {
         if (!__state && interactionResult.InteractionType == EInteractionType.Breach && interactive is Door { IsBroken: true })
         {

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using BepInEx.Bootstrap;
 using Comfort.Common;
 using EFT;
@@ -29,6 +30,11 @@ internal static class FikaCompatibility
         internal EBodyPart Part;
         internal string Cartridge = "";
         internal bool Sent, Covered, Stopped;
+        internal bool CanSettle;
+        internal ArmorComponent? Candidate;
+        internal string? VestId;
+        internal Dictionary<string, float>? Losses;
+        internal List<ArmorComponent>? Deferred;
         internal string Section = "";
         internal float Before;
     }
@@ -66,8 +72,22 @@ internal static class FikaCompatibility
         {
             Plugin.LogSource.LogError("Fika event transport unavailable: " + ex);
         }
+        FikaVisitor.Install(harmony, assembly);
+        FikaSync.InstallSummons(harmony, assembly, ObservedPlayer);
+        FikaSync.InstallFirearms(harmony, assembly, ClientWorld);
         var shots = new[] { typeof(DamageInfo), typeof(EBodyPart), typeof(EBodyPartColliderType),
             typeof(EArmorPlateCollider), typeof(ShotId) };
+        try
+        {
+            var changed = AccessTools.DeclaredMethod(assembly.GetType("Fika.Core.Main.Players.FikaPlayer", true),
+                "OnArmorPointsChanged", new[] { typeof(ArmorComponent), typeof(bool) });
+            if (changed != null)
+                harmony.Patch(changed, prefix: Handler(nameof(DeferShieldWear)));
+        }
+        catch (Exception ex)
+        {
+            Plugin.LogSource.LogWarning("Fika shield wear fallback: " + ex.Message);
+        }
         ShotHook(ObservedPlayer, "ApplyShot", shots, null);
         ShotHook(ObservedPlayer, "ApplyClientShot", shots, null);
         ShotHook(assembly.GetType("Fika.Core.Main.Players.FikaBot"), "ApplyShot", shots, nameof(BotHit));
@@ -167,17 +187,22 @@ internal static class FikaCompatibility
         frame.Applied = true;
         frame.Before = __instance.HealthController.GetBodyPartHealth(EBodyPart.Common, false).Current;
         frame.Header = FikaSync.Match(__instance, id, __1, ref __0);
-        if (__0.DamageType == EDamageType.Melee || __0.Weapon != null)
-            return;
-        if (shooter.HandsController?.Item is Weapon held && held.Id == id)
-            __0.Weapon = held;
-        else if (shooter.InventoryController?.Inventory?.Equipment is { } equipment)
-            foreach (var slot in equipment.Slots)
-                if (slot.ContainedItem is Weapon gun && gun.Id == id)
-                {
-                    __0.Weapon = gun;
-                    break;
-                }
+        if (__0.Weapon == null && __0.DamageType == EDamageType.Bullet)
+        {
+            if (shooter.HandsController?.Item is Weapon held && held.Id == id)
+                __0.Weapon = held;
+            else if (shooter.InventoryController?.Inventory?.Equipment is { } equipment)
+                foreach (var slot in equipment.Slots)
+                    if (slot.ContainedItem is Weapon gun && gun.Id == id)
+                    {
+                        __0.Weapon = gun;
+                        break;
+                    }
+        }
+        if (__0.Weapon == null && __0.DamageType == EDamageType.Bullet && frame.Header != null && FikaTransport.Ready)
+            __0.Weapon = LegendaryGrenadeEffects.FragmentWeapon(id, shooter.ProfileId);
+        if (frame.Header is { } matched && FikaTransport.Ready)
+            FikaSync.RestoreEffects(shooter, __instance, matched, ref __0);
     }
 
     private struct Scope
@@ -192,8 +217,10 @@ internal static class FikaCompatibility
     {
         Begin(__instance, ref __0, __4._ammoId ?? "", out __state);
         if (Observed(__instance) && FikaTransport.Ready)
-            Outbound = new RemoteShot { Target = __instance, Part = __1, Cartridge = __4._ammoId ?? "" };
+            Outbound = new RemoteShot { CanSettle = __0.Weapon is Weapon && __0.DamageType == EDamageType.Bullet && __0.Player?.iPlayer is Player source && !Observed(source), Target = __instance, Part = __1, Cartridge = __4._ammoId ?? "" };
     }
+
+    internal static float Wear(ArmorComponent armor) => Outbound is { } shot ? FikaSync.RemoteWear(armor, shot.Target) : 1;
 
     internal static void Plate(ArmorComponent armor, DamageInfo hit, float before)
     {
@@ -208,8 +235,29 @@ internal static class FikaCompatibility
             shot.Stopped |= hit.BlockedBy == item.Id || hit.DeflectedBy == item.Id;
             shot.Section = item.Id;
             shot.Before = before;
+            if (shot.CanSettle && FikaSync.OwnerResolves(vest, shot.Target))
+            {
+                shot.Candidate = armor;
+                shot.VestId = vest.Id;
+            }
             break;
         }
+    }
+
+    // Fika's override sends an absolute durability packet. Defer only this exact
+    // observed section when the wearer has advertised support for settlement.
+    private static bool DeferShieldWear(Player __instance, ArmorComponent __0, bool __1)
+    {
+        if (__1 || !FikaTransport.Ready || Outbound is not { Sent: false } shot || shot.Target != __instance ||
+            shot.Candidate != __0 || !Observed(__instance) || shot.Deferred?.Count >= 4)
+            return true;
+        shot.Candidate = null;
+        var loss = shot.Before - __0.Repairable.Durability;
+        if (!(loss > 0 && loss <= 1000) || shot.Losses?.ContainsKey(__0.Item.Id) == true)
+            return true;
+        (shot.Losses ??= new())[__0.Item.Id] = loss;
+        (shot.Deferred ??= new()).Add(__0);
+        return false;
     }
 
     internal static void ArmorResolved(Player victim, DamageInfo hit)
@@ -217,7 +265,9 @@ internal static class FikaCompatibility
         if (Outbound is not { Sent: false } shot || victim != shot.Target)
             return;
         shot.Sent = true;
-        FikaSync.Outgoing(victim, hit, shot.Part, shot.Cartridge, shot.Covered, shot.Stopped, shot.Section, shot.Before, BodyArmor.CurrentImpact);
+        if (FikaSync.Outgoing(victim, hit, shot.Part, shot.Cartridge, shot.Covered, shot.Stopped, shot.Section,
+            shot.Before, BodyArmor.CurrentImpact, shot.VestId, shot.Losses))
+            shot.Deferred = null;
     }
 
     internal static FikaMessage? Header(Player victim) =>
@@ -238,7 +288,11 @@ internal static class FikaCompatibility
 
     private static Exception? EndShot(Scope __state, Exception? __exception)
     {
+        var completed = Outbound;
         Outbound = __state.PreviousShot;
+        if (completed?.Deferred is { } unsent)
+            foreach (var armor in unsent)
+                completed.Target.OnArmorPointsChanged(armor, false);
         BodyArmor.EndImpact(__state.Impact);
         if (__state.Generation == EyewearDamageSources.Generation)
             EyewearDamageSources.Owner = __state.Previous;

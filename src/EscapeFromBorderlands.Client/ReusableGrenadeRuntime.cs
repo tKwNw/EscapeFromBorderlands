@@ -45,6 +45,7 @@ internal static class ReusableGrenadeRuntime
         }
         finally
         {
+            FikaThrowRecovery.Reset();
             Controllers = new();
             GrenadeThrowSkill.Reset();
             CarriedGrenadeDisplay.Reset();
@@ -55,6 +56,7 @@ internal static class ReusableGrenadeRuntime
     {
         LegendaryGrenadeEffects.Maintain();
         GrenadeBuffs.Maintain(world, live);
+        FikaThrowRecovery.Tick();
     }
     internal static void Select(InventoryController inventory, IList<ThrowWeap> available)
     {
@@ -148,6 +150,7 @@ internal static class ReusableGrenadeRuntime
             // not depend on a separate factory postfix being entered on Mono.
             LegendaryGrenadeEffects.Created(grenade, grenade.WeaponSource, p.ProfileId);
             spawned = true;
+            FikaThrowRecovery.Track(p, controller, source);
             if (replica)
             {
                 if (FikaSync.ThrowId(source.Id) == null)
@@ -214,7 +217,6 @@ internal sealed class ReusableGrenadeExplosive : IExplosiveItem
     private readonly IExplosiveItem Source;
     private readonly float Damage, Radius, Fragments;
     internal ReusableGrenadeExplosive(IExplosiveItem source, float damage, float radius, float fragments)
-
     {
         Source = source;
         Damage = damage;
@@ -290,7 +292,6 @@ internal static class ReusableGrenadeSelectorResultPatch
 {
     private static MethodBase TargetMethod() => AccessTools.Method(AccessTools.TypeByName("EFT.UI.GrenadeSelector"), "GetGrenade");
     private static void Postfix(ref ThrowWeap __result)
-
     {
         if (__result is not null && !ReusableGrenadeRuntime.Usable(__result))
             __result = null!;

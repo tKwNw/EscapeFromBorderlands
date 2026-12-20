@@ -770,6 +770,8 @@ internal static class ChestRigRuntime
         // Keep reverse keys with the volley: finishing one cartridge must not
         // scan every unrelated projectile and impact record in the raid.
         Shots[shot] = scope;
+        if (scope.Bonuses.DoubleExplosive && FikaTransport.Ready)
+            FikaSync.Launch(shot, .5f, source: 1);
         var key = (scope.Weapon.Id, shot.FireIndex);
         ImpactScopes[key] = scope;
         if (scope.ImpactKey is not { } first)
