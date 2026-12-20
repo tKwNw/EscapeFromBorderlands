@@ -138,6 +138,7 @@ internal static class ReusableGrenadeRuntime
             return true;
         trace.Phase(0);
         var spawned = false;
+        FikaThrowRecovery? recovery = null;
         try
         {
             // Preserve the native trajectory, fuse/prewarm, factory registration,
@@ -150,7 +151,7 @@ internal static class ReusableGrenadeRuntime
             // not depend on a separate factory postfix being entered on Mono.
             LegendaryGrenadeEffects.Created(grenade, grenade.WeaponSource, p.ProfileId);
             spawned = true;
-            FikaThrowRecovery.Track(p, controller, source);
+            recovery = FikaThrowRecovery.Track(p, controller, source);
             if (replica)
             {
                 if (FikaSync.ThrowId(source.Id) == null)
@@ -201,6 +202,7 @@ internal static class ReusableGrenadeRuntime
         {
             if (!replica && !spawned)
                 Charges.FinishToken(source!.Id, token, false);
+            recovery?.Released();
         }
         return true;
     }

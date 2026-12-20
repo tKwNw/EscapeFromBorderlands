@@ -1,10 +1,10 @@
 # Escape From Borderlands — SPT 4.1.6
 
-**EFB 0.61.2 · Borderlands-inspired Legendary equipment for SPT.**
+**EFB 0.61.3 · Borderlands-inspired Legendary equipment for SPT.**
 
 ## Download and install
 
-[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.2-spt-4.1.6/EscapeFromBorderlands_0.61.2_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.2-spt-4.1.6/EscapeFromBorderlands_0.61.2_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.2-spt-4.1.6)
+[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.3-spt-4.1.6/EscapeFromBorderlands_0.61.3_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.3-spt-4.1.6/EscapeFromBorderlands_0.61.3_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.3-spt-4.1.6)
 
 For a fresh installation, close the game, launcher and server, then extract the installation ZIP into your **SPT game root**. The package installs:
 
@@ -14,6 +14,12 @@ For a fresh installation, close the game, launcher and server, then extract the 
 **Updating an existing installation?** The upgrade ZIP omits the default server config; keep your existing server and BepInEx settings. The full ZIP includes `config/config.json` for a fresh installation. Follow the [shared upgrade guide](https://github.com/tKwNw/EscapeFromBorderlands/blob/main/UPGRADING.md) to keep your settings. [Other supported SPT versions](https://github.com/tKwNw/EscapeFromBorderlands#download-and-install).
 
 ## Latest changes
+
+**SPT 4.1.6 · EFB 0.61.3**
+
+more potential fika fixes, mainly for grenades
+
+### Previous update
 
 - Legendary flashes are easier to see and blind exposed bots for longer. Breach of Etiquette flashes the far side of the door as it opens. Gear flashes spare the wearer. Big Bang can still blind its owner.
 - In Fika, reusable Legendary grenades now recover from a stuck throw animation. Extra projectiles, delayed explosions, repeated flashes and smoke trails sync across players.

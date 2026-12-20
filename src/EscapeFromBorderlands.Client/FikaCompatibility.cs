@@ -68,13 +68,11 @@ internal static class FikaCompatibility
         {
             FikaTransport.Install(assembly);
         }
-        catch (Exception ex)
-        {
-            Plugin.LogSource.LogError("Fika event transport unavailable: " + ex);
-        }
+        catch (Exception ex) { Plugin.LogSource.LogError("Fika event transport unavailable: " + ex); }
         FikaVisitor.Install(harmony, assembly);
         FikaSync.InstallSummons(harmony, assembly, ObservedPlayer);
         FikaSync.InstallFirearms(harmony, assembly, ClientWorld);
+        InstallReusableHands(harmony, assembly, ObservedPlayer);
         var shots = new[] { typeof(DamageInfo), typeof(EBodyPart), typeof(EBodyPartColliderType),
             typeof(EArmorPlateCollider), typeof(ShotId) };
         try
@@ -84,10 +82,7 @@ internal static class FikaCompatibility
             if (changed != null)
                 harmony.Patch(changed, prefix: Handler(nameof(DeferShieldWear)));
         }
-        catch (Exception ex)
-        {
-            Plugin.LogSource.LogWarning("Fika shield wear fallback: " + ex.Message);
-        }
+        catch (Exception ex) { Plugin.LogSource.LogWarning("Fika shield wear fallback: " + ex.Message); }
         ShotHook(ObservedPlayer, "ApplyShot", shots, null);
         ShotHook(ObservedPlayer, "ApplyClientShot", shots, null);
         ShotHook(assembly.GetType("Fika.Core.Main.Players.FikaBot"), "ApplyShot", shots, nameof(BotHit));
@@ -111,10 +106,7 @@ internal static class FikaCompatibility
                 harmony.Patch(target, prefix: new HarmonyMethod(adapter, "Prefix"),
                     finalizer: cleanup ? new HarmonyMethod(adapter, "Finalizer") : null);
             }
-            catch (Exception ex)
-            {
-                Plugin.LogSource.LogError($"Fika {path}.{method} hook failed: {ex.Message}");
-            }
+            catch (Exception ex) { Plugin.LogSource.LogError($"Fika {path}.{method} hook failed: {ex.Message}"); }
         }
 
         try
@@ -130,10 +122,7 @@ internal static class FikaCompatibility
             restore.priority = Priority.First;
             harmony.Patch(AccessTools.Method(typeof(Player), nameof(Player.ApplyDamageInfo)), prefix: restore);
         }
-        catch (Exception ex)
-        {
-            Plugin.LogSource.LogError($"Fika weapon lookup unavailable: {ex.Message}");
-        }
+        catch (Exception ex) { Plugin.LogSource.LogError($"Fika weapon lookup unavailable: {ex.Message}"); }
 
         // These methods process armor themselves and never call Player.ApplyShot.
         void ShotHook(Type? type, string name, Type[] args, string? handler)
@@ -146,12 +135,67 @@ internal static class FikaCompatibility
                 harmony.Patch(method, prefix: Handler(args.Length == 5 ? nameof(BeginShot) : nameof(BeginSimulated)),
                     postfix: handler == null ? null : Handler(handler), finalizer: Handler(nameof(EndShot)));
             }
-            catch (Exception ex)
-            {
-                Plugin.LogSource.LogError($"Fika {name} compatibility hook failed: {ex.Message}");
-            }
+            catch (Exception ex) { Plugin.LogSource.LogError($"Fika {name} compatibility hook failed: {ex.Message}"); }
         }
 
+    }
+
+    private static Type? LocalQuick, RemoteQuick;
+
+    private static void InstallReusableHands(Harmony harmony, System.Reflection.Assembly assembly, Type observed)
+    {
+        const string root = "Fika.Core.Main.";
+        LocalQuick = assembly.GetType(root + "ClientClasses.HandsControllers.FikaClientQuickGrenadeController");
+        RemoteQuick = assembly.GetType(root + "ObservedClasses.HandsControllers.ObservedQuickGrenadeController");
+        var player = assembly.GetType(root + "Players.FikaPlayer");
+        if (player == null)
+            return;
+        foreach (var method in AccessTools.GetDeclaredMethods(player))
+        {
+            if (method.Name != "Proceed" || method.IsGenericMethod || method.IsStatic)
+                continue;
+            var args = method.GetParameters();
+            if (args.Length == 3 && args[0].ParameterType == typeof(ThrowWeap) && args[2].ParameterType == typeof(bool))
+                Attach(method, false);
+        }
+        foreach (var name in new[] { "CreateGrenadeController", "CreateQuickGrenadeController" })
+            Attach(AccessTools.DeclaredMethod(observed, name, new[] { typeof(MongoID) }), false);
+        Attach(AccessTools.DeclaredMethod(typeof(Player.QuickGrenadeThrowHandsController.QuickGrenadeThrowOperation),
+            "Start", new[] { typeof(Action) }), true);
+
+        void Attach(System.Reflection.MethodInfo? method, bool quick)
+        {
+            if (method == null)
+                return;
+            try
+            {
+                if (quick)
+                    harmony.Patch(method, postfix: Handler(nameof(QuickStarted)));
+                else
+                    harmony.Patch(method, prefix: Handler(nameof(BeforeGrenadeEquip)));
+            }
+            catch (Exception) { /* Optional hook. Keep the existing release and update paths. */ }
+        }
+    }
+
+    // Observe the request only. Never replace its arguments, result or scheduling.
+    private static void BeforeGrenadeEquip(Player __instance) => FikaThrowRecovery.BeforeEquip(__instance);
+
+    private static void QuickStarted(Player.QuickGrenadeThrowHandsController.QuickGrenadeThrowOperation __instance,
+        Action __0)
+    {
+        if (!NetworkRaid || __instance.Controller is not { } hands ||
+            hands.GetType() != LocalQuick && hands.GetType() != RemoteQuick)
+            return;
+        try
+        {
+            if (hands.Item is not { CurrentAddress: not null } item || !ReusableGrenadeRuntime.IsReusable(item) ||
+                GrenadeControllerAccess.Owner(hands) is not { } actor || !actor.IsYourPlayer && !Observed(actor) ||
+                !GrenadeInventoryPath.Contains(actor.InventoryController.Inventory.Equipment, item))
+                return;
+            FikaThrowRecovery.BindQuick(__instance, __0);
+        }
+        catch (Exception) { /* Leave the native draw callback in place. */ }
     }
 
     private static HarmonyMethod Handler(string name) => new(typeof(FikaCompatibility), name);
