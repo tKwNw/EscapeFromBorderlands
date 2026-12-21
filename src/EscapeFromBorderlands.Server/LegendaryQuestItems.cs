@@ -96,6 +96,16 @@ internal static class LegendaryQuestSoldPatch
 [HarmonyPatch]
 internal static class LegendaryQuestFindPatch
 {
-    private static MethodBase TargetMethod() => AccessTools.Method(AccessTools.TypeByName("SPTarkov.Server.Core.Helpers.Quest.QuestHelper+<>c__DisplayClass45_0"), "<GetFindItemConditionByQuestItem>b__1");
+    // Compiler-generated closure numbers change between SPT builds. The other
+    // predicate in this method takes a Quest, not a QuestCondition.
+    private static MethodBase TargetMethod()
+    {
+        const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic;
+        return typeof(QuestHelper).GetNestedTypes(flags)
+            .SelectMany(type => type.GetMethods(flags | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Single(method => method.Name.StartsWith("<GetFindItemConditionByQuestItem>b__", StringComparison.Ordinal)
+                && method.ReturnType == typeof(bool)
+                && method.GetParameters() is [{ ParameterType: var parameter }] && parameter == typeof(QuestCondition));
+    }
     private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions) => LegendaryQuestItems.ContainsCalls(instructions);
 }

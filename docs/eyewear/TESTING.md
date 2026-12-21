@@ -1,6 +1,6 @@
 # Eyewear raid testing
 
-Run this checklist separately on SPT 4.0.13 and SPT 4.1.6. A successful build or offline check does not establish in-raid correctness. Use a backup profile, keep the map and bot settings consistent for performance comparisons, and record which eyewear, weapon, ammunition and other legendary gear were equipped.
+Run this checklist separately on SPT 4.0.13 and SPT 4.1.6 and 4.1.7. A successful build or offline check does not establish in-raid correctness. Use a backup profile, keep the map and bot settings consistent for performance comparisons, and record which eyewear, weapon, ammunition and other legendary gear were equipped.
 
 Only one eyewear signature is equipped at a time. Test its interactions with legendary weapons, headwear, rigs and backpacks separately. Compare identical loadouts with ordinary eyewear before attributing a performance difference to a signature.
 

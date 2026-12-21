@@ -1,6 +1,6 @@
-# Building Escape From Borderlands 0.61.3 — SPT 4.1.6
+# Building Escape From Borderlands 0.61.4 — SPT 4.1.6 and 4.1.7
 
-This branch contains the complete source code and Legendary item definitions for **SPT 4.1.6**. The GitHub Releases page provides compiled, ready-to-install downloads.
+This branch contains the complete source code and Legendary item definitions for **SPT 4.1.6 and 4.1.7**. Build once against 4.1.6 and test the same DLLs on both versions. The GitHub Releases page provides compiled, ready-to-install downloads.
 
 ## Prerequisites
 
