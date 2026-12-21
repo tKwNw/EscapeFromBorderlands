@@ -14,7 +14,7 @@ Use the compiled installation or upgrade ZIP attached to the release.
 
 Extract the ZIP into your **SPT game root** and replace the existing EFB files. Update both the client and server from the same release.
 
-| File or folder | SPT 4.0.13 | SPT 4.1.6 |
+| File or folder | SPT 4.0.13 | SPT 4.1.6 and 4.1.7 |
 | --- | --- | --- |
 | Client DLL | `BepInEx/plugins/EscapeFromBorderlands/EscapeFromBorderlands.Client.dll` | Same path |
 | Server folder | `SPT/user/mods/EscapeFromBorderlands/` | `SPT_Runtime/user/mods/EscapeFromBorderlands/` |

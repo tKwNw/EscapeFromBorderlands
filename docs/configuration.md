@@ -7,7 +7,7 @@ Close the server before editing `config.json`, save your changes, then restart i
 | SPT version | Server settings |
 | --- | --- |
 | 4.0.13 | `SPT/user/mods/EscapeFromBorderlands/config/config.json` |
-| 4.1.6 | `SPT_Runtime/user/mods/EscapeFromBorderlands/config/config.json` |
+| 4.1.6 and 4.1.7 | `SPT_Runtime/user/mods/EscapeFromBorderlands/config/config.json` |
 
 | Setting | Default | What it controls |
 | --- | --- | --- |

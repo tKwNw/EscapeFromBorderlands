@@ -1,6 +1,6 @@
 # Legendary body armor
 
-SPT 4.0.13 / 4.1.6 · EFB 0.60.2 / 0.61.3 · 106 selected designs across 39 base armors.
+SPT 4.0.13 / 4.1.6 and 4.1.7 · EFB 0.60.2 / 0.61.4 · 106 selected designs across 39 base armors.
 
 Each item rolls four distinct compatible bonuses. The 11 removed proposals are excluded. Body armor uses the ArmorVest slot; ordinary replacement plates remain compatible.
 
