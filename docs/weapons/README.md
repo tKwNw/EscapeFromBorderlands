@@ -1,6 +1,6 @@
 # Legendary firearms — Escape From Borderlands
 
-**SPT 4.0.13 / 4.1.6 and 4.1.7 · EFB 0.60.2 / 0.61.4**
+**SPT 4.0.13 / 4.1.6 and 4.1.7 · EFB 0.60.2 / 0.61.5**
 
 **1,229 Legendary firearm designs.** Each has a fixed signature ability and 4 random bonuses. Vanilla firearms and their compatible attachments remain available.
 
