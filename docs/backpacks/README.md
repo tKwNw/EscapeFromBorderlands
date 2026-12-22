@@ -1,6 +1,6 @@
 # Legendary backpacks — Escape From Borderlands
 
-**SPT 4.1.6 and 4.1.7 · EFB 0.61.5**
+**SPT 4.1.6 and 4.1.7 · EFB 0.61.6**
 
 **67 Legendary backpack designs.** Each has a fixed signature ability and 4 random bonuses. Storage changes are described on the item.
 
