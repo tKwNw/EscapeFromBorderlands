@@ -1,6 +1,6 @@
 # Legendary vests and chest rigs — Escape From Borderlands
 
-**SPT 4.0.13 / 4.1.6 and 4.1.7 · EFB 0.60.2 / 0.61.5**
+**SPT 4.0.13 / 4.1.6 and 4.1.7 · EFB 0.60.2 / 0.61.6**
 
 **88 Legendary vest and chest rig designs.** Each has a fixed signature ability and 4 random bonuses. Designs can have different storage layouts while sharing the same signature ability.
 

@@ -13,7 +13,7 @@ Choose the download that matches your installed SPT version.
 | SPT version | EFB version | Full install | Upgrade | Release notes |
 | --- | --- | --- | --- | --- |
 | 4.0.13 | 0.60.2 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.2-spt-4.0.13/EscapeFromBorderlands_0.60.2_SPT-4.0.13.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.60.2-spt-4.0.13/EscapeFromBorderlands_0.60.2_SPT-4.0.13_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.60.2-spt-4.0.13) |
-| 4.1.6 and 4.1.7 | 0.61.5 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.5-spt-4.1.6/EscapeFromBorderlands_0.61.5_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.5-spt-4.1.6/EscapeFromBorderlands_0.61.5_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.5-spt-4.1.6) |
+| 4.1.6 and 4.1.7 | 0.61.6 | [Installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.6-spt-4.1.6/EscapeFromBorderlands_0.61.6_SPT-4.1.6.zip) | [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.6-spt-4.1.6/EscapeFromBorderlands_0.61.6_SPT-4.1.6_Upgrade.zip) | [What's changed](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.6-spt-4.1.6) |
 
 Source branches: [SPT 4.0.13](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.0.13) · [SPT 4.1.6 and 4.1.7](https://github.com/tKwNw/EscapeFromBorderlands/tree/spt-4.1.6). Each includes its build instructions.
 
@@ -23,7 +23,7 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-**SPT 4.1.6 and 4.1.7 · EFB 0.61.5**
+**SPT 4.1.6 and 4.1.7 · EFB 0.61.6**
 
 Potential Fika fixes, 4.1.7 compatibility
 
