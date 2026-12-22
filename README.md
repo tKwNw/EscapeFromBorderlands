@@ -1,12 +1,12 @@
 # Escape From Borderlands — SPT 4.1.6 and 4.1.7
 
-**EFB 0.61.4 · Borderlands-inspired Legendary equipment for SPT.**
+**EFB 0.61.5 · Borderlands-inspired Legendary equipment for SPT.**
 
 ## Download and install
 
 **SPT 4.1.6 and 4.1.7 share the same downloads.** Both ZIP filenames use the 4.1.6 build version.
 
-[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.4-spt-4.1.6/EscapeFromBorderlands_0.61.4_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.4-spt-4.1.6/EscapeFromBorderlands_0.61.4_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.4-spt-4.1.6)
+[Download the installation ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.5-spt-4.1.6/EscapeFromBorderlands_0.61.5_SPT-4.1.6.zip) · [Upgrade ZIP](https://github.com/tKwNw/EscapeFromBorderlands/releases/download/v0.61.5-spt-4.1.6/EscapeFromBorderlands_0.61.5_SPT-4.1.6_Upgrade.zip) · [Release notes](https://github.com/tKwNw/EscapeFromBorderlands/releases/tag/v0.61.5-spt-4.1.6)
 
 For a fresh installation, close the game, launcher and server, then extract the installation ZIP into your **SPT game root**. The package installs:
 
@@ -17,7 +17,7 @@ For a fresh installation, close the game, launcher and server, then extract the 
 
 ## Latest changes
 
-**SPT 4.1.6 and 4.1.7 · EFB 0.61.4**
+**SPT 4.1.6 and 4.1.7 · EFB 0.61.5**
 
 Potential Fika fixes, 4.1.7 compatibility
 
